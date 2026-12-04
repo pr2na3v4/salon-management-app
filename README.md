@@ -23,6 +23,12 @@ Version 1 saves records on one phone with local storage. It has no cloud databas
 
 The app uses the Expo SDK version listed in `package.json`. A production store build is not included in v1.
 
+## Download an Android APK
+
+Each code update pushed to the `version-1` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
+
+This APK is signed for direct installation on a phone. It is not a Google Play release build.
+
 ## Project reports
 
 - [System overview](docs/system-overview.md)
