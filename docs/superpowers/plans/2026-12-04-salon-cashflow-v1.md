@@ -126,8 +126,8 @@
 
 - [x] Write the brief introduction, local-data limitation, setup/run instructions, daily workflows, backup guidance, data model, and later-phase roadmap.
 - [x] Run `npx tsc --noEmit` and `npx expo export --platform android`; review the generated bundle for missing assets or incompatible packages.
-- [ ] Initialize Git in `E:\salon app` on branch `version-1`, commit the project, create a public GitHub repository named `salon-management-app` under the connected account, set it up with the `version-1` branch, and push only that branch.
-- [ ] Confirm local and remote branch names and report the repository URL and the Expo start command.
+- [x] Initialize Git in `E:\salon app` on branch `version-1`, commit the project, use the existing public GitHub repository named `salon-management-app` under the connected account, and push only that branch.
+- [x] Confirm local and remote branch names and report the repository URL and the Expo start command.
 
 ## Official Expo references
 
