@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundImage": "./assets/android-icon-background.png",
+        "backgroundColor": "#F8F3EC",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "package": "com.saloncashflow.app",
+      "predictiveBackGestureEnabled": false
+    },
+    "slug": "salon-cashflow",
+    "version": "1.0.0",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sharing"
+    ],
+    "icon": "./assets/icon.png",
+    "scheme": "saloncashflow",
+    "name": "Salon Cashflow",
+    "userInterfaceStyle": "light",
+    "orientation": "portrait",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.saloncashflow.app",
+      "supportsTablet": false
+    }
+  }
+}

@@ -1,0 +1,35 @@
+# Salon Cashflow
+
+Salon Cashflow is a small Expo app for tracking a salon’s daily service work, money received, expenses, and customer balances. It gives the owner a quick view of daily cashflow and keeps unpaid service amounts separate until they are recovered.
+
+Version 1 saves records on one phone with local storage. It has no cloud database or account sync. Use the JSON backup in the app before changing or resetting a phone.
+
+## Version 1 features
+
+- Daily overview of service value, cash and online receipts, expenses, net cashflow, and open balances.
+- Service and price list.
+- Work entries with date, time, customer, stylist, service, total amount, cash received, and online received.
+- Expenses separated by salon, household, groceries, medicines, and other.
+- Full or partial recovery of customer balances.
+- Date-range reports and CSV sharing.
+- JSON backup and restore.
+
+## Start the app
+
+1. Install Node.js 22 or newer.
+2. In this folder, run `npm install`.
+3. Run `npx expo start`.
+4. Open the QR code with Expo Go on an Android or iPhone on the same network.
+
+The app uses the Expo SDK version listed in `package.json`. A production store build is not included in v1.
+
+## Project reports
+
+- [System overview](docs/system-overview.md)
+- [User guide](docs/user-guide.md)
+- [Data model](docs/data-model.md)
+- [Version roadmap](docs/roadmap.md)
+
+## Product decisions
+
+The supplied workbook informed the service, daily work, customer balance/recovery, and income/expense fields. Historical spreadsheet rows are not imported automatically. The local ledger starts empty and can be filled on the phone.
