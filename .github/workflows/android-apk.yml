@@ -55,8 +55,25 @@ jobs:
           echo "android.compileSdkVersion=36" >> android/gradle.properties
           echo "android.buildToolsVersion=36.0.0" >> android/gradle.properties
 
+      - name: Normalize Expo inline module directories
+        run: |
+          cat > "$RUNNER_TEMP/expo-inline-modules.init.gradle" <<'EOF'
+          gradle.projectsEvaluated {
+            allprojects { project ->
+              project.tasks.configureEach { task ->
+                if (task.name == 'generateInlineModules') {
+                  task.watchedDirectoriesSerialized.set('[]')
+                  task.doFirst {
+                    logger.lifecycle("Expo inline module directories: ${task.watchedDirectoriesSerialized.get()}")
+                  }
+                }
+              }
+            }
+          }
+          EOF
+
       - name: Build release APK
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon --init-script "$RUNNER_TEMP/expo-inline-modules.init.gradle" assembleRelease
         working-directory: android
 
       - name: Upload APK
