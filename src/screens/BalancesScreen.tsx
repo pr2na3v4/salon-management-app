@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, Page, TextField } from '@/components/ui';
+import { Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, Notice, Page, TextField } from '@/components/ui';
 import { displayDate, formatINR, localDateString } from '@/domain/format';
 import { getCustomerBalances, getOutstandingForEntry } from '@/domain/ledger';
 import type { PaymentMethod, WorkEntry } from '@/domain/models';
@@ -10,7 +10,7 @@ import { colors, spacing } from '@/theme';
 const methods: { value: PaymentMethod; label: string }[] = [{ value: 'cash', label: 'Cash' }, { value: 'online', label: 'Online' }];
 
 export default function BalancesScreen() {
-  const { data, saveRecovery } = useSalon();
+  const { data, storageError, saveRecovery } = useSalon();
   const [entry, setEntry] = useState<WorkEntry | null>(null);
   const [visible, setVisible] = useState(false);
   const [date, setDate] = useState(localDateString());
@@ -35,6 +35,7 @@ export default function BalancesScreen() {
 
   return <Page>
     <Heading title="Customer balances" subtitle="Record money received later and keep open amounts visible." />
+    {storageError ? <Notice>{storageError} Restore a backup before making changes.</Notice> : null}
     <Card style={styles.summary}><Text style={styles.summaryLabel}>TOTAL STILL OWED</Text><Text style={styles.summaryValue}>{formatINR(totalOutstanding)}</Text><Text style={styles.summaryHint}>{customers.length} {customers.length === 1 ? 'customer' : 'customers'} with an open balance</Text></Card>
     {!customers.length ? <EmptyState title="All balances are clear" message="If a service is paid later, leave part of its amount unpaid when recording work. It will appear here." /> : null}
     {customers.map((customer) => <Card key={customer.customerName.toLowerCase()} style={styles.customerCard}>

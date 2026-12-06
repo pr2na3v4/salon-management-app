@@ -7,7 +7,7 @@ import { colors, radius, spacing } from '@/theme';
 export function Page({ children }: PropsWithChildren) {
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pageContent}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={styles.pageContent}>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -66,6 +66,18 @@ export function ChoiceChips<T extends string>({ label, value, options, onChange 
   </View>;
 }
 
+export function MultiChoiceChips<T extends string>({ label, values, options, onChange }: {
+  label?: string; values: T[]; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  return <View style={styles.fieldWrap}>
+    {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
+    <View style={styles.chips}>{options.map((option) => <Pressable key={option.value} onPress={() => onChange(option.value)}
+      accessibilityRole="checkbox" accessibilityState={{ checked: values.includes(option.value) }} style={[styles.chip, values.includes(option.value) && styles.chipSelected]}>
+      <Text style={[styles.chipText, values.includes(option.value) && styles.chipTextSelected]}>{option.label}</Text>
+    </Pressable>)}</View>
+  </View>;
+}
+
 export function Badge({ children, tone = 'sage' }: PropsWithChildren<{ tone?: 'sage' | 'warning' | 'neutral' }>) {
   return <View style={[styles.badge, styles[`badge_${tone}`]]}><Text style={[styles.badgeText, tone === 'warning' && styles.badgeWarningText]}>{children}</Text></View>;
 }
@@ -76,10 +88,10 @@ export function Notice({ children, tone = 'warning' }: PropsWithChildren<{ tone?
 
 export function FormSheet({ visible, title, onClose, children }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
   return <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-    <KeyboardAvoidingView style={styles.modalShade} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.modalShade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={styles.sheet}>
         <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{title}</Text><Pressable onPress={onClose} hitSlop={12}><Text style={styles.close}>Close</Text></Pressable></View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
+        <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
       </View>
     </KeyboardAvoidingView>
   </Modal>;
@@ -127,7 +139,8 @@ const styles = StyleSheet.create({
   notice: { borderRadius: radius.md, padding: spacing.md, borderWidth: 1 }, noticeWarning: { backgroundColor: colors.warningSoft, borderColor: '#EACFC2' }, noticeSage: { backgroundColor: colors.sageSoft, borderColor: '#CDDDCE' },
   noticeText: { color: colors.ink, fontSize: 13, lineHeight: 19 },
   modalShade: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(32, 24, 18, 0.35)' },
-  sheet: { maxHeight: '92%', backgroundColor: colors.background, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  sheet: { flexShrink: 1, maxHeight: '92%', backgroundColor: colors.background, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  sheetScroll: { flexShrink: 1 },
   sheetTop: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' }, close: { color: colors.accent, fontSize: 14, fontWeight: '700' },
   sheetContent: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },

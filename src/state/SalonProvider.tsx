@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { getOutstandingForEntry } from '@/domain/ledger';
-import { createId, emptySalonData, type Expense, type Recovery, type SalonData, type Service, type WorkEntry } from '@/domain/models';
+import { createId, emptySalonData, type Expense, type Recovery, type SalonData, type Service, type WorkEntry, type WorkServiceSnapshot } from '@/domain/models';
 import { validateExpense, validateRecovery, validateWorkEntry } from '@/domain/validation';
 import { parseSalonData } from '@/domain/backupValidation';
 import { loadSalonData, saveSalonData } from '@/data/salonRepository';
 
-type WorkInput = Omit<WorkEntry, 'id' | 'createdAt' | 'updatedAt' | 'serviceNameSnapshot'> & { id?: string; serviceNameSnapshot?: string };
+type WorkInput = Omit<WorkEntry, 'id' | 'createdAt' | 'updatedAt' | 'serviceId' | 'serviceNameSnapshot'> & { id?: string };
 type ServiceInput = { id?: string; name: string; currentRate: number; active?: boolean };
 type ExpenseInput = Omit<Expense, 'id' | 'createdAt'> & { id?: string };
 type SalonContextValue = {
@@ -42,7 +42,7 @@ export function SalonProvider({ children }: PropsWithChildren) {
     }).catch((error: unknown) => {
       if (!active) return;
       loadFailed.current = true;
-      setStorageError(error instanceof Error ? error.message : 'Saved data could not be read.');
+      setStorageError(error instanceof Error ? error.message : 'Saved data could not be read. Export a backup or restore a valid copy.');
       setIsReady(true);
     });
     return () => { active = false; };
@@ -85,13 +85,19 @@ export function SalonProvider({ children }: PropsWithChildren) {
     const now = new Date().toISOString();
     await commit((previous) => {
       const existing = input.id ? previous.workEntries.find((item) => item.id === input.id) : undefined;
-      const service = previous.services.find((item) => item.id === input.serviceId);
-      if (!service && !input.serviceNameSnapshot) throw new Error('Choose an active service.');
-      if (service && !service.active && !existing) throw new Error('Choose an active service.');
+      const serviceItems: WorkServiceSnapshot[] = input.serviceItems.map((item) => {
+        const known = previous.services.find((service) => service.id === item.serviceId);
+        const historic = existing?.serviceItems.find((service) => service.serviceId === item.serviceId);
+        if (known?.active) return { ...item, serviceName: historic?.serviceName ?? known.name };
+        if (historic) return { ...historic, amount: item.amount };
+        throw new Error('Choose active services for this work entry.');
+      });
       const entry: WorkEntry = {
         ...input,
         id: existing?.id ?? createId('work'),
-        serviceNameSnapshot: existing && existing.serviceId === input.serviceId ? existing.serviceNameSnapshot : service?.name ?? input.serviceNameSnapshot ?? 'Service',
+        serviceId: serviceItems[0].serviceId,
+        serviceNameSnapshot: serviceItems.map((item) => item.serviceName).join(' + '),
+        serviceItems,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       };
@@ -151,6 +157,3 @@ export function useSalon(): SalonContextValue {
   if (!context) throw new Error('useSalon must be used inside SalonProvider.');
   return context;
 }
-
-
-

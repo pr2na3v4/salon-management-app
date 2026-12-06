@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text } from 'react-native';
 import { Button, Card, Heading, Notice, Page } from '@/components/ui';
-import { exportJsonBackup, pickSalonBackup } from '@/services/backup';
+import { createSalonBackupWorkbook, pickSalonBackup, shareWorkbook } from '@/services/excel';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, spacing } from '@/theme';
 
 export default function SettingsScreen() {
-  const { data, replaceData } = useSalon();
+  const { data, storageError, replaceData } = useSalon();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   async function exportBackup() {
     setBusy(true); setMessage(''); setError('');
-    try { await exportJsonBackup(data); setMessage('Your backup file is ready to share or save.'); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Backup could not be created.'); }
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      await shareWorkbook(createSalonBackupWorkbook(data), `salon-cashflow-backup-${date}.xlsx`, 'Save Excel backup');
+      setMessage('Your Excel backup is ready to share or save.');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Backup could not be created.'); }
     finally { setBusy(false); }
   }
 
@@ -37,19 +40,20 @@ export default function SettingsScreen() {
 
   return <Page>
     <Heading title="Backup & settings" subtitle="Your salon ledger stays on this phone unless you export a backup." />
+    {storageError ? <Notice>{storageError} Restore a backup before making new entries.</Notice> : null}
     <Notice tone="sage">No cloud database is connected. Keep a backup somewhere safe if you may change or reset this phone.</Notice>
     <Card style={styles.card}>
       <Text style={styles.cardTitle}>Your records</Text>
       <Text style={styles.body}>{data.services.length} services · {data.workEntries.length} work entries · {data.expenses.length} expenses · {data.recoveries.length} recoveries</Text>
     </Card>
     <Card style={styles.card}>
-      <Text style={styles.cardTitle}>Create a backup</Text>
-      <Text style={styles.body}>Save a JSON copy of your service list, work, expenses, and recovery history.</Text>
-      <Button title={busy ? 'Working…' : 'Export JSON backup'} onPress={() => void exportBackup()} disabled={busy} />
+      <Text style={styles.cardTitle}>Create an Excel backup</Text>
+      <Text style={styles.body}>Save a complete .xlsx workbook with separate sheets for services, work and selected services, expenses, and recovery history.</Text>
+      <Button title={busy ? 'Working…' : 'Export Excel backup'} onPress={() => void exportBackup()} disabled={busy || !!storageError} />
     </Card>
     <Card style={styles.card}>
       <Text style={styles.cardTitle}>Restore a backup</Text>
-      <Text style={styles.body}>Choose a Salon Cashflow JSON backup. The app checks it before asking you to replace current records.</Text>
+      <Text style={styles.body}>Choose an Excel backup or an older Salon Cashflow JSON backup. The app checks it before asking you to replace current records.</Text>
       <Button title={busy ? 'Working…' : 'Choose backup file'} variant="secondary" onPress={() => void restoreBackup()} disabled={busy} />
     </Card>
     {message ? <Notice tone="sage">{message}</Notice> : null}

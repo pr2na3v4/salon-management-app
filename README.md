@@ -2,17 +2,18 @@
 
 Salon Cashflow is a small Expo app for tracking a salon’s daily service work, money received, expenses, and customer balances. It gives the owner a quick view of daily cashflow and keeps unpaid service amounts separate until they are recovered.
 
-Version 1 saves records on one phone with local storage. It has no cloud database or account sync. Use the JSON backup in the app before changing or resetting a phone.
+Version 1 saves records on this phone with local storage. It has no cloud database or account sync. Use the Excel backup in the app before changing or resetting a phone.
 
 ## Version 1 features
 
 - Daily overview of service value, cash and online receipts, expenses, net cashflow, and open balances.
 - Service and price list.
-- Work entries with date, time, customer, stylist, service, total amount, cash received, and online received.
+- Work entries with date, time, customer, stylist, multiple services, a correctly tallied total, cash received, and online received.
 - Expenses separated by salon, household, groceries, medicines, and other.
 - Full or partial recovery of customer balances.
-- Date-range reports and CSV sharing.
-- JSON backup and restore.
+- Date-range reports and Excel workbook sharing.
+- Full Excel backup and restore, with support for older JSON backups.
+- All-dates views for work and expenses; records are saved locally and do not disappear when the selected day changes.
 
 ## Start the app
 

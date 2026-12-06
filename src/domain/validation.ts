@@ -1,4 +1,4 @@
-import type { ExpenseCategory, PaymentMethod } from './models';
+import type { ExpenseCategory, PaymentMethod, WorkServiceSnapshot } from './models';
 
 export type ValidationResult = { valid: true } | { valid: false; message: string };
 const okay: ValidationResult = { valid: true };
@@ -12,12 +12,15 @@ export const isValidCalendarDate = (value: string) => {
 const isAmount = (value: number) => Number.isFinite(value) && value >= 0;
 
 export function validateWorkEntry(input: {
-  date: string; serviceId: string; totalAmount: number; cashReceived: number; onlineReceived: number;
+  date: string; serviceItems: WorkServiceSnapshot[]; totalAmount: number; cashReceived: number; onlineReceived: number;
 }): ValidationResult {
   if (!isValidCalendarDate(input.date)) return fail('Enter a valid date in YYYY-MM-DD format.');
-  if (!input.serviceId.trim()) return fail('Choose a service.');
+  if (!input.serviceItems.length) return fail('Choose at least one service.');
+  if (input.serviceItems.some((service) => !service.serviceId.trim() || !service.serviceName.trim() || !isAmount(service.amount))) return fail('Each selected service must have a valid price.');
   if (![input.totalAmount, input.cashReceived, input.onlineReceived].every(isAmount)) return fail('Amounts must be zero or more.');
-  if (input.cashReceived + input.onlineReceived > input.totalAmount) return fail('Cash and online payments cannot exceed the service amount.');
+  const servicesTotal = input.serviceItems.reduce((sum, service) => sum + service.amount, 0);
+  if (Math.abs(servicesTotal - input.totalAmount) > 0.01) return fail('The work total must match the selected service prices.');
+  if (input.cashReceived + input.onlineReceived > input.totalAmount) return fail('Cash and online payments cannot exceed the service total.');
   return okay;
 }
 

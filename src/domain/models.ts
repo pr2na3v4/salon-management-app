@@ -10,6 +10,7 @@ export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
 ];
 
 export type Service = { id: string; name: string; currentRate: number; active: boolean };
+export type WorkServiceSnapshot = { serviceId: string; serviceName: string; amount: number };
 export type WorkEntry = {
   id: string;
   date: string;
@@ -17,6 +18,7 @@ export type WorkEntry = {
   customerName: string;
   serviceId: string;
   serviceNameSnapshot: string;
+  serviceItems: WorkServiceSnapshot[];
   stylistName: string;
   totalAmount: number;
   cashReceived: number;

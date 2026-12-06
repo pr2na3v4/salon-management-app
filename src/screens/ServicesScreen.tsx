@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { Badge, Button, Card, EmptyState, FormSheet, Heading, Page, TextField } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, FormSheet, Heading, Notice, Page, TextField } from '@/components/ui';
 import { formatINR } from '@/domain/format';
 import type { Service } from '@/domain/models';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, spacing } from '@/theme';
 
 export default function ServicesScreen() {
-  const { data, saveService, archiveService } = useSalon();
+  const { data, storageError, saveService, archiveService } = useSalon();
   const [visible, setVisible] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<Service | null>(null);
@@ -36,6 +36,7 @@ export default function ServicesScreen() {
 
   return <Page>
     <Heading title="Services & prices" subtitle="Choose from this list when recording work. Past entries keep their saved amounts." />
+    {storageError ? <Notice>{storageError} Restore a backup before making changes.</Notice> : null}
     <Button title="Add a service" onPress={() => openForm()} />
     <Button title={showArchived ? 'Hide archived services' : 'Show archived services'} variant="secondary" onPress={() => setShowArchived((value) => !value)} />
     {!services.length ? <EmptyState title="Add your first service" message="Set up the services your salon offers and their current prices." /> : null}

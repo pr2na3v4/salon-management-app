@@ -10,7 +10,8 @@ export default function TabsLayout() {
       headerShown: false,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: { height: 76, paddingTop: 8, paddingBottom: 12, backgroundColor: colors.surface, borderTopColor: colors.border },
+      tabBarHideOnKeyboard: true,
+      tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
       tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18, fontWeight: '700' }}>{symbols[route.name] ?? '•'}</Text>,
     })}>

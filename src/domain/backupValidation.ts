@@ -1,4 +1,4 @@
-import type { Expense, Recovery, SalonData, Service, WorkEntry } from './models';
+import type { Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from './models';
 import { EXPENSE_CATEGORIES } from './models';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -11,6 +11,22 @@ const isDate = (value: unknown): value is string => {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 };
 const paymentMethods = ['cash', 'online'];
+
+function parseServiceItems(item: Record<string, unknown>, serviceId: string, serviceNameSnapshot: string, totalAmount: number): WorkServiceSnapshot[] {
+  if (item.serviceItems === undefined) return [{ serviceId, serviceName: serviceNameSnapshot, amount: totalAmount }];
+  if (!Array.isArray(item.serviceItems) || item.serviceItems.length === 0) throw new Error('A work entry must have at least one service.');
+  const parsed = item.serviceItems.map((value: unknown) => {
+    if (!isRecord(value)) throw new Error('A selected service in this backup is invalid.');
+    const { serviceId, serviceName, amount } = value;
+    if (!isString(serviceId) || !serviceId || !isString(serviceName) || !serviceName || !isAmount(amount)) {
+      throw new Error('A selected service in this backup is invalid.');
+    }
+    return { serviceId, serviceName, amount };
+  });
+  const servicesTotal = parsed.reduce((sum, service) => sum + service.amount, 0);
+  if (Math.abs(servicesTotal - totalAmount) > 0.01) throw new Error('Service totals do not match a work entry amount.');
+  return parsed;
+}
 
 export function parseSalonData(value: unknown): SalonData {
   if (!isRecord(value) || value.schemaVersion !== 1) throw new Error('This backup version is not supported.');
@@ -31,7 +47,8 @@ export function parseSalonData(value: unknown): SalonData {
         !isAmount(onlineReceived) || !isString(createdAt) || !isString(updatedAt) || cashReceived + onlineReceived > totalAmount) {
       throw new Error('A work entry in this backup is invalid.');
     }
-    return { id, date, time, customerName, serviceId, serviceNameSnapshot, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt };
+    const serviceItems = parseServiceItems(item, serviceId, serviceNameSnapshot, totalAmount);
+    return { id, date, time, customerName, serviceId: serviceItems[0].serviceId, serviceNameSnapshot: serviceItems.map((service) => service.serviceName).join(' + '), serviceItems, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt };
   });
   const recoveries: Recovery[] = value.recoveries.map((item: unknown) => {
     if (!isRecord(item)) throw new Error('A recovery in this backup is invalid.');
@@ -51,7 +68,7 @@ export function parseSalonData(value: unknown): SalonData {
   });
   const recoveryTotals = new Map<string, number>();
   for (const recovery of recoveries) {
-    const work = workEntries.find((item) => item.id === recovery.workEntryId);
+    const work = workEntries.find((entry) => entry.id === recovery.workEntryId);
     if (!work) throw new Error('A recovery in this backup has no matching work entry.');
     const total = (recoveryTotals.get(work.id) ?? 0) + recovery.amount;
     if (work.cashReceived + work.onlineReceived + total > work.totalAmount) throw new Error('Recovery amounts exceed a work entry balance.');
