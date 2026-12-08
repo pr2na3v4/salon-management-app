@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, TextField } from '@/components/ui';
-import { formatINR, localDateString, localTimeString, shiftDate, displayDate } from '@/domain/format';
+import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
 import type { WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
+import { triggerHaptic } from '@/services/haptics';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -39,7 +40,7 @@ export default function WorkScreen() {
     const items = entry ? initialItems : first ? [{ serviceId: first.id, serviceName: first.name, amount: first.currentRate }] : [];
     setEditing(entry ?? null);
     setFormDate(entry?.date ?? date);
-    setTime(entry?.time ?? localTimeString());
+    setTime(formatTime12Hour(entry?.time ?? localTimeString()));
     setCustomerName(entry?.customerName ?? '');
     setStylistName(entry?.stylistName ?? '');
     setSelectedServiceIds(items.map((item) => item.serviceId));
@@ -65,23 +66,26 @@ export default function WorkScreen() {
   async function save() {
     try {
       if (!selectedServiceIds.length) throw new Error('Choose at least one service.');
+      const normalizedTime = parseTime12Hour(time);
+      if (!normalizedTime) throw new Error('Enter the time like 9:30 AM or 2:15 PM.');
       const serviceItems: WorkServiceSnapshot[] = selectedServiceIds.map((id) => {
         const catalog = data.services.find((item) => item.id === id);
         const historical = editing?.serviceItems.find((item) => item.serviceId === id);
         return { serviceId: id, serviceName: historical?.serviceName ?? catalog?.name ?? '', amount: servicePrices[id] ?? catalog?.currentRate ?? 0 };
       });
       await saveWorkEntry({
-        id: editing?.id, date: formDate.trim(), time: time.trim(), customerName: customerName.trim(),
+        id: editing?.id, date: formDate.trim(), time: normalizedTime, customerName: customerName.trim(),
         serviceItems, stylistName: stylistName.trim(), totalAmount, cashReceived: Number(cash) || 0, onlineReceived: Number(online) || 0,
       });
+      await triggerHaptic('success');
       setDate(formDate.trim()); setDateView('day'); setVisible(false);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Work could not be saved.'); }
+    } catch (caught) { await triggerHaptic('error'); setError(caught instanceof Error ? caught.message : 'Work could not be saved.'); }
   }
 
   function askDelete(entry: WorkEntry) {
     Alert.alert('Delete this work entry?', 'This can’t be undone. Entries with recoveries must stay in the ledger.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteWorkEntry(entry.id).catch((caught: unknown) => Alert.alert('Could not delete', caught instanceof Error ? caught.message : 'Try again.')) },
+      { text: 'Delete', style: 'destructive', onPress: () => { void triggerHaptic('confirm'); deleteWorkEntry(entry.id).catch(async (caught: unknown) => { await triggerHaptic('error'); Alert.alert('Could not delete', caught instanceof Error ? caught.message : 'Try again.'); }); } },
     ]);
   }
 
@@ -104,7 +108,7 @@ export default function WorkScreen() {
     {entries.map((entry) => {
       const due = getOutstandingForEntry(entry, data.recoveries);
       return <Card key={entry.id} style={styles.entryCard}>
-        <View style={styles.entryTop}><View style={{ flex: 1, gap: 4 }}><Text style={styles.serviceName}>{entry.serviceNameSnapshot}</Text><Text style={styles.muted}>{dateView === 'all' ? `${displayDate(entry.date)} · ` : ''}{entry.time}{entry.customerName ? ` · ${entry.customerName}` : ' · Customer not named'}</Text></View><Text style={styles.amount}>{formatINR(entry.totalAmount)}</Text></View>
+        <View style={styles.entryTop}><View style={{ flex: 1, gap: 4 }}><Text style={styles.serviceName}>{entry.serviceNameSnapshot}</Text><Text style={styles.muted}>{dateView === 'all' ? `${displayDate(entry.date)} · ` : ''}{formatTime12Hour(entry.time)}{entry.customerName ? ` · ${entry.customerName}` : ' · Customer not named'}</Text></View><Text style={styles.amount}>{formatINR(entry.totalAmount)}</Text></View>
         {entry.stylistName ? <Text style={styles.stylist}>Stylist · {entry.stylistName}</Text> : null}
         <View style={styles.badges}><Badge tone="sage">Cash {formatINR(entry.cashReceived)}</Badge><Badge tone="sage">Online {formatINR(entry.onlineReceived)}</Badge>{due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}</View>
         <View style={styles.entryActions}><Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
@@ -114,7 +118,7 @@ export default function WorkScreen() {
       {serviceOptions.length ? <MultiChoiceChips label="Services · select all that apply" values={selectedServiceIds} options={serviceOptions.map((item) => ({ value: item.id, label: `${item.name} · ${formatINR(selectedServiceIds.includes(item.id) ? servicePrices[item.id] ?? item.currentRate : item.currentRate)}` }))} onChange={toggleService} /> : <Card style={styles.noService}><Text style={styles.noServiceText}>Add a service and price before recording work.</Text><Button title="Set up services" variant="secondary" onPress={() => { setVisible(false); router.push('/services'); }} /></Card>}
       <Card style={styles.totalCard}><View style={styles.totalRow}><Text style={styles.totalLabel}>Total service amount</Text><Text style={styles.totalValue}>{formatINR(totalAmount)}</Text></View><Text style={styles.formHint}>Selected service prices are added automatically.</Text></Card>
       <TextField label="Date (YYYY-MM-DD)" value={formDate} onChangeText={setFormDate} placeholder="2026-12-06" />
-      <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Time (24-hour)" value={time} onChangeText={setTime} placeholder="09:30" /></View><View style={{ flex: 1 }}><TextField label="Stylist (optional)" value={stylistName} onChangeText={setStylistName} placeholder="Name" /></View></View>
+      <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Time (12-hour)" value={time} onChangeText={setTime} placeholder="9:30 AM" /></View><View style={{ flex: 1 }}><TextField label="Stylist (optional)" value={stylistName} onChangeText={setStylistName} placeholder="Name" /></View></View>
       <TextField label="Customer (optional)" value={customerName} onChangeText={setCustomerName} placeholder="Customer name" />
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Cash received (₹)" value={cash} onChangeText={setCash} keyboardType="decimal-pad" placeholder="0" /></View><View style={{ flex: 1 }}><TextField label="Online received (₹)" value={online} onChangeText={setOnline} keyboardType="decimal-pad" placeholder="0" /></View></View>
       <Text style={styles.formHint}>Remaining {formatINR(Math.max(0, totalAmount - (Number(cash) || 0) - (Number(online) || 0)))} will be tracked as unpaid.</Text>

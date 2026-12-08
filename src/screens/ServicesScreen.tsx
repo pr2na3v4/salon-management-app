@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, FormSheet, Heading, Notice, Page, Text
 import { formatINR } from '@/domain/format';
 import type { Service } from '@/domain/models';
 import { useSalon } from '@/state/SalonProvider';
+import { triggerHaptic } from '@/services/haptics';
 import { colors, spacing } from '@/theme';
 
 export default function ServicesScreen() {
@@ -20,17 +21,17 @@ export default function ServicesScreen() {
     setEditing(service ?? null); setName(service?.name ?? ''); setRate(service ? String(service.currentRate) : ''); setError(''); setVisible(true);
   }
   async function save() {
-    try { await saveService({ id: editing?.id, name, currentRate: Number(rate), active: editing?.active ?? true }); setVisible(false); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Service could not be saved.'); }
+    try { await saveService({ id: editing?.id, name, currentRate: Number(rate), active: editing?.active ?? true }); await triggerHaptic('success'); setVisible(false); }
+    catch (caught) { await triggerHaptic('error'); setError(caught instanceof Error ? caught.message : 'Service could not be saved.'); }
   }
   function toggle(service: Service) {
     if (service.active) {
       Alert.alert('Archive this service?', 'Older work entries will keep their original service name and amount.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Archive', onPress: () => archiveService(service.id).catch(() => Alert.alert('Could not archive', 'Please try again.')) },
+        { text: 'Archive', onPress: () => { void triggerHaptic('confirm'); archiveService(service.id).catch(async () => { await triggerHaptic('error'); Alert.alert('Could not archive', 'Please try again.'); }); } },
       ]);
     } else {
-      saveService({ ...service, active: true }).catch(() => Alert.alert('Could not restore', 'Please try again.'));
+      saveService({ ...service, active: true }).then(() => triggerHaptic('success')).catch(async () => { await triggerHaptic('error'); Alert.alert('Could not restore', 'Please try again.'); });
     }
   }
 

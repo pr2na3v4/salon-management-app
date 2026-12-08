@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import type { Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { parseSalonData } from '@/domain/backupValidation';
 import { getRangeSummary } from '@/domain/ledger';
+import { formatTime12Hour, parseTime12Hour } from '@/domain/format';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const BACKUP_FORMAT = 'salon-cashflow';
@@ -16,7 +17,7 @@ function addSheet(workbook: XLSX.WorkBook, name: string, headings: string[], row
 function addRecordSheets(workbook: XLSX.WorkBook, data: SalonData, includeServices: boolean) {
   if (includeServices) addSheet(workbook, 'Services', ['Service ID', 'Name', 'Current rate', 'Active'], data.services.map((service) => [service.id, service.name, service.currentRate, service.active]));
   addSheet(workbook, 'Work', ['Work ID', 'Date', 'Time', 'Customer', 'Stylist', 'Service names', 'Total amount', 'Cash received', 'Online received', 'Created at', 'Updated at'],
-    data.workEntries.map((entry) => [entry.id, entry.date, entry.time, entry.customerName, entry.stylistName, entry.serviceNameSnapshot, entry.totalAmount, entry.cashReceived, entry.onlineReceived, entry.createdAt, entry.updatedAt]));
+    data.workEntries.map((entry) => [entry.id, entry.date, formatTime12Hour(entry.time), entry.customerName, entry.stylistName, entry.serviceNameSnapshot, entry.totalAmount, entry.cashReceived, entry.onlineReceived, entry.createdAt, entry.updatedAt]));
   addSheet(workbook, 'Work services', ['Work ID', 'Service ID', 'Service name', 'Service amount'],
     data.workEntries.flatMap((entry) => entry.serviceItems.map((item) => [entry.id, item.serviceId, item.serviceName, item.amount])));
   addSheet(workbook, 'Recoveries', ['Recovery ID', 'Work ID', 'Date', 'Amount', 'Payment method', 'Note'],
@@ -83,6 +84,17 @@ function asDate(value: unknown): string {
   }
   return asText(value);
 }
+function asTime(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1) {
+    const minutes = Math.round(value * 24 * 60) % (24 * 60);
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  }
+  const text = asText(value);
+  const twelveHour = parseTime12Hour(text);
+  if (twelveHour) return twelveHour;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return text;
+  throw new Error('The Excel backup has an invalid work time.');
+}
 function asBoolean(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   return ['true', '1', 'yes', 'active'].includes(asText(value).toLowerCase());
@@ -106,7 +118,7 @@ function parseWorkbook(workbook: XLSX.WorkBook): SalonData {
     const totalAmount = asAmount(row['Total amount'], 'work total');
     const serviceItems = serviceItemsByWork.get(id) ?? [{ serviceId: asText(row['Service ID']) || 'legacy-service', serviceName: asText(row['Service names']) || 'Service', amount: totalAmount }];
     return {
-      id, date: asDate(row.Date), time: asText(row.Time), customerName: asText(row.Customer), stylistName: asText(row.Stylist),
+      id, date: asDate(row.Date), time: asTime(row.Time), customerName: asText(row.Customer), stylistName: asText(row.Stylist),
       serviceId: serviceItems[0].serviceId, serviceNameSnapshot: serviceItems.map((item) => item.serviceName).join(' + '), serviceItems,
       totalAmount, cashReceived: asAmount(row['Cash received'], 'cash payment'), onlineReceived: asAmount(row['Online received'], 'online payment'),
       createdAt: asText(row['Created at']), updatedAt: asText(row['Updated at']),

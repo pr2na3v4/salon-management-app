@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - version-1
+      - version-2
     paths:
       - .github/workflows/android-apk.yml
       - app.json
@@ -21,7 +22,7 @@ jobs:
     name: Build installable APK
     runs-on: ubuntu-latest
     steps:
-      - name: Check out version-1
+      - name: Check out requested release branch
         uses: actions/checkout@v4
 
       - name: Set up Node.js

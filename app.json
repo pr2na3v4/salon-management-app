@@ -8,11 +8,11 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "package": "com.saloncashflow.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "predictiveBackGestureEnabled": false
     },
     "slug": "salon-cashflow",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "web": {
       "favicon": "./assets/favicon.png"
     },
@@ -20,6 +20,7 @@
       "expo-router",
       "expo-status-bar",
       "expo-sharing",
+      "expo-notifications",
       [
         "expo-splash-screen",
         {

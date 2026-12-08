@@ -9,7 +9,7 @@
 
 ## Daily work
 
-Use the date arrows in Work to review another day, or choose **All dates** to view your whole history. Add the customer and stylist names when useful. The app saves each service name and charged amount with the entry, so editing a service’s current price does not rewrite past work. You can edit a work record; work with recoveries cannot be deleted because the payment history needs to remain connected.
+Use the date arrows in Work to review another day, or choose **All dates** to view your whole history. Enter time in 12-hour format, such as `9:30 AM` or `2:15 PM`; saved times continue to sort and export in the app’s compatible format. Add the customer and stylist names when useful. The app saves each service name and charged amount with the entry, so editing a service’s current price does not rewrite past work. You can edit a work record; work with recoveries cannot be deleted because the payment history needs to remain connected.
 
 ## Expenses
 
@@ -28,3 +28,9 @@ Open **More → Reports**, choose a start and end date in `YYYY-MM-DD` format, a
 Open **More → Backup & settings** and select **Export Excel backup**. Save or share the `.xlsx` workbook somewhere you can reach later. It includes services, work, selected services, recoveries, and expenses. To restore, choose an Excel backup or an older Salon Cashflow JSON backup. The app validates it first, then asks before replacing the current records.
 
 The app stores data on this phone only and does not sync to other devices. Export a backup before changing or resetting phones.
+
+## Reminders and vibration
+
+Open **More → Backup & settings** and tap **Enable phone reminders** to allow local notifications. Daily cashflow and close reminders use your phone’s local time. The cashflow summary is scheduled for the next 14 days and is refreshed when the app opens or saved records change. Unpaid balances can be reminded once after a chosen 1–30 days while they remain open. On Saturdays, the app can remind you of the Sunday-to-Saturday cash and online totals (including recoveries) and to save an Excel backup. Adjust reminder times in 12-hour format and save the settings. Saturday amounts use the latest records available when the app last refreshed the reminder; open the app after adding records so the amount is current. Phone notification and battery settings may delay reminders.
+
+Turn **Vibration feedback** on or off in the same settings screen. Vibration is used for important saves, errors, and confirmations rather than every tap.

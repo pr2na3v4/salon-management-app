@@ -5,6 +5,7 @@ import { displayDate, formatINR, localDateString } from '@/domain/format';
 import { getCustomerBalances, getOutstandingForEntry } from '@/domain/ledger';
 import type { PaymentMethod, WorkEntry } from '@/domain/models';
 import { useSalon } from '@/state/SalonProvider';
+import { triggerHaptic } from '@/services/haptics';
 import { colors, spacing } from '@/theme';
 
 const methods: { value: PaymentMethod; label: string }[] = [{ value: 'cash', label: 'Cash' }, { value: 'online', label: 'Online' }];
@@ -29,8 +30,9 @@ export default function BalancesScreen() {
     if (!entry) return;
     try {
       await saveRecovery({ workEntryId: entry.id, date: date.trim(), amount: Number(amount), paymentMethod: method, note: note.trim() });
+      await triggerHaptic('success');
       setVisible(false);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Recovery could not be saved.'); }
+    } catch (caught) { await triggerHaptic('error'); setError(caught instanceof Error ? caught.message : 'Recovery could not be saved.'); }
   }
 
   return <Page>

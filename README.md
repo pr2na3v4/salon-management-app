@@ -15,6 +15,14 @@ Version 1 saves records on this phone with local storage. It has no cloud databa
 - Full Excel backup and restore, with support for older JSON backups.
 - All-dates views for work and expenses; records are saved locally and do not disappear when the selected day changes.
 
+## Version 2 updates
+
+- Work time is entered and shown in 12-hour format while existing records and Excel backups remain compatible.
+- Optional on-device daily reminders, a configurable unpaid-balance reminder, and Saturday weekly cash/online totals plus Excel backup reminder.
+- Adjustable reminder times follow the phone’s local time zone; reminder preferences remain on the phone.
+- Haptic feedback for important saves, errors, and confirmations, with an off switch in settings.
+- Android APK builds run when changes are pushed to either `version-1` or `version-2`.
+
 ## Start the app
 
 1. Install Node.js 22 or newer.
@@ -26,7 +34,7 @@ The app uses the Expo SDK version listed in `package.json`. A production store b
 
 ## Download an Android APK
 
-Each code update pushed to the `version-1` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
+Each code update pushed to the `version-1` or `version-2` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
 
 This APK is signed for direct installation on a phone. It is not a Google Play release build.
 

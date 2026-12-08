@@ -4,6 +4,7 @@ import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, Notic
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from '@/domain/models';
 import { displayDate, formatINR, localDateString, shiftDate } from '@/domain/format';
 import { useSalon } from '@/state/SalonProvider';
+import { triggerHaptic } from '@/services/haptics';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -27,11 +28,11 @@ export default function ExpensesScreen() {
     setAmount(expense ? String(expense.amount) : ''); setNote(expense?.note ?? ''); setError(''); setVisible(true);
   }
   async function save() {
-    try { await saveExpense({ id: editing?.id, date: formDate.trim(), category, amount: Number(amount), note: note.trim() }); setDate(formDate.trim()); setDateView('day'); setVisible(false); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Expense could not be saved.'); }
+    try { await saveExpense({ id: editing?.id, date: formDate.trim(), category, amount: Number(amount), note: note.trim() }); await triggerHaptic('success'); setDate(formDate.trim()); setDateView('day'); setVisible(false); }
+    catch (caught) { await triggerHaptic('error'); setError(caught instanceof Error ? caught.message : 'Expense could not be saved.'); }
   }
   function askDelete(expense: Expense) {
-    Alert.alert('Delete this expense?', 'This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteExpense(expense.id).catch(() => Alert.alert('Could not delete', 'Please try again.')) }]);
+    Alert.alert('Delete this expense?', 'This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void triggerHaptic('confirm'); deleteExpense(expense.id).catch(async () => { await triggerHaptic('error'); Alert.alert('Could not delete', 'Please try again.'); }); } }]);
   }
 
   return <Page>
