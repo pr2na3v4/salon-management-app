@@ -9,11 +9,17 @@
 
 ## Daily work
 
-Use the date arrows in Work to review another day, or choose **All dates** to view your whole history. Enter time in 12-hour format, such as `9:30 AM` or `2:15 PM`; saved times continue to sort and export in the app’s compatible format. Add the customer and stylist names when useful. The app saves each service name and charged amount with the entry, so editing a service’s current price does not rewrite past work. You can edit a work record; work with recoveries cannot be deleted because the payment history needs to remain connected.
+Use the date arrows in Work to review another day, or choose **All dates** to view your whole history. Search across the visible entries by customer, service, stylist, date, time, or amount. Enter time in 12-hour format, such as `9:30 AM` or `2:15 PM`; saved times continue to sort and export in the app’s compatible format. Add the customer and stylist names when useful. The app saves each service name and charged amount with the entry, so editing a service’s current price does not rewrite past work. You can edit a work record; work with recoveries cannot be deleted because the payment history needs to remain connected.
 
 ## Expenses
 
-Select a date and add an amount. Choose **All dates** to review earlier expenses. Choose Salon for business costs, or Household, Groceries, Medicines, or Other for the other spending tracked by the workbook. Add a note if you want to explain the expense.
+Select a date and add an amount. Choose **All dates** to review earlier expenses. Search visible expenses by note, category, date, or amount. Choose Salon for business costs, or Household, Groceries, Medicines, or Other for the other spending tracked by the workbook. Add a note if you want to explain the expense.
+
+## Home and navigation
+
+Use the left and right arrows on **Daily cashflow** to choose the date to review. The home totals update to show that day’s service value, cash, online receipts, expenses, and net cashflow. Tap **Today** to return to the current date. Open balances remain a whole-ledger total.
+
+The redesigned bottom tabs open Today, Work, Expenses, Balances, and More. On Android, the phone’s system navigation bar hides 1.5 seconds after opening the app, changing screens, or closing the keyboard; it can be revealed again with the phone’s usual swipe gesture.
 
 ## Customer balances
 

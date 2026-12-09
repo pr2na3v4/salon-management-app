@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, TextField } from '@/components/ui';
+import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, SearchField, TextField } from '@/components/ui';
 import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
 import type { WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { getOutstandingForEntry } from '@/domain/ledger';
@@ -16,6 +16,7 @@ export default function WorkScreen() {
   const router = useRouter();
   const [date, setDate] = useState(localDateString());
   const [dateView, setDateView] = useState<DateView>('day');
+  const [search, setSearch] = useState('');
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<WorkEntry | null>(null);
   const [formDate, setFormDate] = useState(date);
@@ -29,9 +30,13 @@ export default function WorkScreen() {
   const [error, setError] = useState('');
   const serviceOptions = data.services.filter((item) => item.active || (editing?.serviceItems ?? []).some((selected) => selected.serviceId === item.id));
   const totalAmount = selectedServiceIds.reduce((sum, id) => sum + (servicePrices[id] ?? 0), 0);
-  const entries = useMemo(() => data.workEntries
-    .filter((item) => dateView === 'all' || item.date === date)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)), [data.workEntries, dateView, date]);
+  const entries = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return data.workEntries
+      .filter((item) => dateView === 'all' || item.date === date)
+      .filter((item) => !query || [item.date, formatTime12Hour(item.time), item.customerName, item.stylistName, item.serviceNameSnapshot, item.totalAmount, item.cashReceived, item.onlineReceived].some((value) => String(value).toLocaleLowerCase().includes(query)))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
+  }, [data.workEntries, dateView, date, search]);
   const otherDayCount = data.workEntries.filter((item) => item.date !== date).length;
 
   function openForm(entry?: WorkEntry) {
@@ -92,6 +97,7 @@ export default function WorkScreen() {
   return <Page>
     <Heading title="Daily work" subtitle="Record each visit, select every service, and track how it was paid." />
     {storageError ? <Notice>{storageError} Restore a backup before making new entries.</Notice> : null}
+    <SearchField value={search} onChangeText={setSearch} placeholder="Search customer, service, stylist or date" />
     <Card style={styles.dateCard}>
       <ChoiceChips label="Show records" value={dateView} options={[{ value: 'day', label: 'Selected day' }, { value: 'all', label: 'All dates' }]} onChange={setDateView} />
       {dateView === 'day' ? <View style={styles.dateRow}>
@@ -104,7 +110,7 @@ export default function WorkScreen() {
     <View style={styles.totalRow}><Text style={styles.totalLabel}>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}{dateView === 'day' ? '' : ' · all dates'}</Text><Text style={styles.totalValue}>{formatINR(entries.reduce((sum, item) => sum + item.totalAmount, 0))}</Text></View>
     {!isReady ? <Card><Text style={styles.muted}>Opening your ledger…</Text></Card> : null}
     {dateView === 'day' && !entries.length && otherDayCount > 0 ? <Notice tone="sage">Your earlier work is still saved. Choose “All dates” above to see {otherDayCount} entries from other days.</Notice> : null}
-    {!entries.length && isReady ? <EmptyState title={dateView === 'all' ? 'No work recorded yet' : 'No work recorded for this day'} message="Add the first service entry. Any unpaid amount stays on the customer balance list." /> : null}
+    {!entries.length && isReady ? <EmptyState title={search.trim() ? 'No matching work' : dateView === 'all' ? 'No work recorded yet' : 'No work recorded for this day'} message={search.trim() ? 'Try a different customer, service, stylist, or date.' : 'Add the first service entry. Any unpaid amount stays on the customer balance list.'} /> : null}
     {entries.map((entry) => {
       const due = getOutstandingForEntry(entry, data.recoveries);
       return <Card key={entry.id} style={styles.entryCard}>

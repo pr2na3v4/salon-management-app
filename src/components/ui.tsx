@@ -54,6 +54,25 @@ export function TextField({ label, value, onChangeText, placeholder, keyboardTyp
   </View>;
 }
 
+export function SearchField({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+  return <View style={styles.searchField}>
+    <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.searchIcon}>⌕</Text>
+    <TextInput
+      accessibilityLabel={placeholder}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor={colors.muted}
+      returnKeyType="search"
+      autoCorrect={false}
+      style={styles.searchInput}
+    />
+    {value ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => onChangeText('')} style={styles.clearSearch}>
+      <Text style={styles.clearSearchText}>×</Text>
+    </Pressable> : null}
+  </View>;
+}
+
 export function ChoiceChips<T extends string>({ label, value, options, onChange }: {
   label?: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
 }) {
@@ -127,6 +146,10 @@ const styles = StyleSheet.create({
   fieldWrap: { gap: spacing.xs },
   fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   input: { minHeight: 50, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, fontSize: 15 },
+  searchField: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
+  searchIcon: { color: colors.accent, fontSize: 23, lineHeight: 26 }, searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: spacing.sm },
+  clearSearch: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  clearSearchText: { color: colors.accentDark, fontSize: 19, lineHeight: 22, fontWeight: '700' },
   inputMultiline: { minHeight: 90, paddingTop: spacing.md, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { minHeight: 38, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },

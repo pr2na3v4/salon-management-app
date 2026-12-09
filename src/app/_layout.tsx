@@ -1,6 +1,7 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Keyboard, Platform } from 'react-native';
+import { NavigationBar } from 'expo-navigation-bar';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { SalonProvider, useSalon } from '@/state/SalonProvider';
@@ -39,10 +40,50 @@ function NotificationNavigation() {
   return null;
 }
 
+function SystemNavigationBarAutoHide() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearHideTimer = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = undefined;
+    };
+    const hideSoon = () => {
+      clearHideTimer();
+      hideTimer = setTimeout(() => NavigationBar.setHidden(true), 1500);
+    };
+
+    NavigationBar.setHidden(false);
+    hideSoon();
+    const keyboardShown = Keyboard.addListener('keyboardDidShow', () => {
+      clearHideTimer();
+      NavigationBar.setHidden(false);
+    });
+    const keyboardHidden = Keyboard.addListener('keyboardDidHide', hideSoon);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        NavigationBar.setHidden(false);
+        hideSoon();
+      } else {
+        clearHideTimer();
+      }
+    });
+    return () => {
+      clearHideTimer();
+      keyboardShown.remove();
+      keyboardHidden.remove();
+      appState.remove();
+    };
+  }, [pathname]);
+  return null;
+}
+
 export default function RootLayout() {
   return (
     <SalonProvider>
       <NotificationNavigation />
+      <SystemNavigationBarAutoHide />
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />

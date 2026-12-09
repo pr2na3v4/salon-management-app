@@ -21,6 +21,9 @@ Version 1 saves records on this phone with local storage. It has no cloud databa
 - Optional on-device daily reminders, a configurable unpaid-balance reminder, and Saturday weekly cash/online totals plus Excel backup reminder.
 - Adjustable reminder times follow the phone’s local time zone; reminder preferences remain on the phone.
 - Haptic feedback for important saves, errors, and confirmations, with an off switch in settings.
+- Search work and expenses by date and the details shown in each list.
+- Choose a day on the home screen to review that day’s cash, online receipts, expenses, and net cashflow.
+- Refreshed bottom tabs and Android system navigation controls that hide after a short delay, while staying available when the keyboard is open.
 - Android APK builds run when changes are pushed to either `version-1` or `version-2`.
 
 ## Start the app

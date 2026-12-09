@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Heading, Notice, Page } from '@/components/ui';
 import { getDailySummary } from '@/domain/ledger';
-import { formatINR, localDateString } from '@/domain/format';
+import { displayDate, formatINR, localDateString, shiftDate } from '@/domain/format';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, radius, spacing } from '@/theme';
 
@@ -17,17 +17,27 @@ function Metric({ label, value, tone = 'normal' }: { label: string; value: numbe
 export default function OverviewScreen() {
   const { data, isReady, storageError } = useSalon();
   const router = useRouter();
+  const [selectedDate, setSelectedDate] = useState(localDateString());
   const today = localDateString();
-  const summary = useMemo(() => getDailySummary(data, today), [data, today]);
+  const summary = useMemo(() => getDailySummary(data, selectedDate), [data, selectedDate]);
   const openEntries = data.workEntries.filter((entry) => entry.totalAmount - entry.cashReceived - entry.onlineReceived - data.recoveries.filter((item) => item.workEntryId === entry.id).reduce((sum, item) => sum + item.amount, 0) > 0).length;
   return <Page>
-    <Heading overline="YOUR SALON, AT A GLANCE" title="Today" subtitle={new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} />
+    <Heading overline="YOUR SALON, AT A GLANCE" title="Daily cashflow" subtitle="Income and expenses for the selected day." />
     {storageError ? <Notice>{storageError} Changes may not be saved until the storage issue is resolved.</Notice> : null}
     {!isReady ? <Card><Text style={styles.muted}>Opening your salon ledger…</Text></Card> : null}
+    <Card style={styles.dateCard}>
+      <Pressable style={styles.dateArrow} accessibilityLabel="Previous day" onPress={() => setSelectedDate((value) => shiftDate(value, -1))}><Text style={styles.dateArrowText}>‹</Text></Pressable>
+      <View style={styles.selectedDate}>
+        <Text style={styles.dateLabel}>{selectedDate === today ? 'TODAY' : 'SELECTED DAY'}</Text>
+        <Text style={styles.dateValue}>{displayDate(selectedDate)}</Text>
+      </View>
+      <Pressable style={styles.dateArrow} accessibilityLabel="Next day" onPress={() => setSelectedDate((value) => shiftDate(value, 1))}><Text style={styles.dateArrowText}>›</Text></Pressable>
+      {selectedDate !== today ? <Pressable style={styles.todayButton} onPress={() => setSelectedDate(today)}><Text style={styles.todayButtonText}>Today</Text></Pressable> : null}
+    </Card>
     <Card style={styles.hero}>
       <Text style={styles.heroLabel}>NET CASHFLOW</Text>
       <Text style={styles.heroValue}>{formatINR(summary.netCashflow)}</Text>
-      <Text style={styles.heroCaption}>Money received today, after expenses</Text>
+      <Text style={styles.heroCaption}>Money received on {displayDate(selectedDate)}, after expenses</Text>
       <View style={styles.heroLine}><Text style={styles.heroSmall}>Received</Text><Text style={styles.heroSmallValue}>{formatINR(summary.totalReceived)}</Text></View>
       <View style={styles.heroLine}><Text style={styles.heroSmall}>Expenses</Text><Text style={styles.heroSmallValue}>{formatINR(summary.expenses)}</Text></View>
     </Card>
@@ -35,11 +45,11 @@ export default function OverviewScreen() {
       <Metric label="Service value" value={summary.serviceValue} />
       <Metric label="Cash received" value={summary.cashReceived} tone="good" />
       <Metric label="Online received" value={summary.onlineReceived} tone="good" />
-      <Metric label="Open balances" value={summary.outstanding} tone="warm" />
+      <Metric label="Open balances overall" value={summary.outstanding} tone="warm" />
     </View>
     <Card style={styles.quickCard}>
       <Text style={styles.quickTitle}>Quick entry</Text>
-      <Text style={styles.muted}>Keep today’s records up to date as work happens.</Text>
+      <Text style={styles.muted}>Keep the ledger up to date as work happens.</Text>
       <View style={styles.quickActions}>
         <Pressable style={styles.quickAction} onPress={() => router.push('/(tabs)/work')}><Text style={styles.actionIcon}>＋</Text><Text style={styles.actionText}>Add work</Text></Pressable>
         <Pressable style={styles.quickAction} onPress={() => router.push('/(tabs)/expenses')}><Text style={styles.actionIcon}>−</Text><Text style={styles.actionText}>Add expense</Text></Pressable>
@@ -54,6 +64,13 @@ export default function OverviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  dateCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  dateArrow: { width: 40, height: 40, borderRadius: radius.pill, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  dateArrowText: { color: colors.accent, fontSize: 25, lineHeight: 29 },
+  selectedDate: { flex: 1, gap: 2 }, dateLabel: { color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
+  dateValue: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  todayButton: { minHeight: 38, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.accentDark },
+  todayButtonText: { color: colors.white, fontSize: 12, fontWeight: '700' },
   hero: { backgroundColor: colors.accentDark, borderColor: colors.accentDark, padding: spacing.xl, gap: spacing.sm },
   heroLabel: { color: '#F4DED0', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
   heroValue: { color: colors.white, fontSize: 34, fontWeight: '800', marginTop: 2 },
