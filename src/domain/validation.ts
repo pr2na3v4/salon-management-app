@@ -3,6 +3,11 @@ import type { ExpenseCategory, PaymentMethod, WorkServiceSnapshot } from './mode
 export type ValidationResult = { valid: true } | { valid: false; message: string };
 const okay: ValidationResult = { valid: true };
 const fail = (message: string): ValidationResult => ({ valid: false, message });
+export function normalizePhoneNumber(value: string): string | null {
+  const normalized = value.trim().replace(/[\s().-]/g, '');
+  return /^\+?\d{7,15}$/.test(normalized) ? normalized : null;
+}
+
 export const isValidCalendarDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);

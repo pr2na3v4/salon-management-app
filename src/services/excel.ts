@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
-import type { Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from '@/domain/models';
+import type { Customer, Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { parseSalonData } from '@/domain/backupValidation';
 import { getRangeSummary } from '@/domain/ledger';
 import { formatTime12Hour, parseTime12Hour } from '@/domain/format';
@@ -246,10 +246,11 @@ function addSheet(workbook: XLSX.WorkBook, name: string, headings: string[], row
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headings, ...rows]), name);
 }
 
-function addRecordSheets(workbook: XLSX.WorkBook, data: SalonData, includeServices: boolean) {
+function addRecordSheets(workbook: XLSX.WorkBook, data: SalonData, includeServices: boolean, includeCustomers = false) {
   if (includeServices) addSheet(workbook, 'Services', ['Service ID', 'Name', 'Current rate', 'Active'], data.services.map((service) => [service.id, service.name, service.currentRate, service.active]));
-  addSheet(workbook, 'Work', ['Work ID', 'Date', 'Time', 'Customer', 'Stylist', 'Service names', 'Total amount', 'Cash received', 'Online received', 'Created at', 'Updated at'],
-    data.workEntries.map((entry) => [entry.id, entry.date, formatTime12Hour(entry.time), entry.customerName, entry.stylistName, entry.serviceNameSnapshot, entry.totalAmount, entry.cashReceived, entry.onlineReceived, entry.createdAt, entry.updatedAt]));
+  if (includeCustomers) addSheet(workbook, 'Customers', ['Customer ID', 'Name', 'Phone number'], data.customers.map((customer) => [customer.id, customer.name, customer.phoneNumber]));
+  addSheet(workbook, 'Work', ['Work ID', 'Date', 'Time', 'Customer', 'Stylist', 'Service names', 'Total amount', 'Cash received', 'Online received', 'Created at', 'Updated at', 'Customer ID'],
+    data.workEntries.map((entry) => [entry.id, entry.date, formatTime12Hour(entry.time), entry.customerName, entry.stylistName, entry.serviceNameSnapshot, entry.totalAmount, entry.cashReceived, entry.onlineReceived, entry.createdAt, entry.updatedAt, entry.customerId ?? '']));
   addSheet(workbook, 'Work services', ['Work ID', 'Service ID', 'Service name', 'Service amount'],
     data.workEntries.flatMap((entry) => entry.serviceItems.map((item) => [entry.id, item.serviceId, item.serviceName, item.amount])));
   addSheet(workbook, 'Recoveries', ['Recovery ID', 'Work ID', 'Date', 'Amount', 'Payment method', 'Note'],
@@ -271,7 +272,7 @@ export function createSalonBackupWorkbook(data: SalonData): XLSX.WorkBook {
   ]);
   const charts = addInsightsData(workbook, data, undefined, undefined, true);
   workbookCharts.set(workbook, { sheetName: 'Overview', specs: charts });
-  addRecordSheets(workbook, data, true);
+  addRecordSheets(workbook, data, true, true);
   return workbook;
 }
 
@@ -350,6 +351,9 @@ function parseWorkbook(workbook: XLSX.WorkBook): SalonData {
   const services: Service[] = sheetRows(workbook, 'Services').map((row) => ({
     id: asText(row['Service ID']), name: asText(row.Name), currentRate: asAmount(row['Current rate'], 'service rate'), active: asBoolean(row.Active),
   }));
+  const customers: Customer[] = (workbook.Sheets.Customers ? sheetRows(workbook, 'Customers') : []).map((row) => ({
+    id: asText(row['Customer ID']), name: asText(row.Name), phoneNumber: asText(row['Phone number']),
+  }));
   const serviceItemsByWork = new Map<string, WorkServiceSnapshot[]>();
   for (const row of sheetRows(workbook, 'Work services')) {
     const workId = asText(row['Work ID']);
@@ -363,6 +367,7 @@ function parseWorkbook(workbook: XLSX.WorkBook): SalonData {
     const serviceItems = serviceItemsByWork.get(id) ?? [{ serviceId: asText(row['Service ID']) || 'legacy-service', serviceName: asText(row['Service names']) || 'Service', amount: totalAmount }];
     return {
       id, date: asDate(row.Date), time: asTime(row.Time), customerName: asText(row.Customer), stylistName: asText(row.Stylist),
+      ...(asText(row['Customer ID']) ? { customerId: asText(row['Customer ID']) } : {}),
       serviceId: serviceItems[0].serviceId, serviceNameSnapshot: serviceItems.map((item) => item.serviceName).join(' + '), serviceItems,
       totalAmount, cashReceived: asAmount(row['Cash received'], 'cash payment'), onlineReceived: asAmount(row['Online received'], 'online payment'),
       createdAt: asText(row['Created at']), updatedAt: asText(row['Updated at']),
@@ -376,7 +381,7 @@ function parseWorkbook(workbook: XLSX.WorkBook): SalonData {
     id: asText(row['Expense ID']), date: asDate(row.Date), category: asText(row.Category) as Expense['category'],
     amount: asAmount(row.Amount, 'expense amount'), note: asText(row.Note), createdAt: asText(row['Created at']),
   }));
-  return parseSalonData({ schemaVersion: 1, services, workEntries, recoveries, expenses });
+  return parseSalonData({ schemaVersion: 1, services, customers, workEntries, recoveries, expenses });
 }
 
 export async function pickSalonBackup(): Promise<SalonData | null> {

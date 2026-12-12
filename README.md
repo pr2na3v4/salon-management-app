@@ -24,7 +24,12 @@ Version 1 saves records on this phone with local storage. It has no cloud databa
 - Search work and expenses by date and the details shown in each list.
 - Choose a day on the home screen to review that day’s cash, online receipts, expenses, and net cashflow.
 - Refreshed bottom tabs and Android system navigation controls that hide after a short delay, while staying available when the keyboard is open.
+- Reusable, searchable customer profiles with phone numbers, selectable from new or existing work entries.
+- Bill SMS drafts with visit date, services, total, paid-to-date, and balance; the phone’s Messages app opens for review and sending.
+- Excel backups include customer profiles and work links, and older backups without those fields remain restorable.
 - Android APK builds run when changes are pushed to either `version-1` or `version-2`.
+
+Bill SMS uses the phone’s system message composer. The app prepares the recipient and bill text, but the salon must review and send it; the app does not confirm delivery.
 
 ## Start the app
 

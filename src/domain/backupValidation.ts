@@ -1,5 +1,6 @@
-import type { Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from './models';
+import type { Customer, Expense, Recovery, SalonData, Service, WorkEntry, WorkServiceSnapshot } from './models';
 import { EXPENSE_CATEGORIES } from './models';
+import { normalizePhoneNumber } from './validation';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown) => typeof value === 'string';
@@ -39,16 +40,28 @@ export function parseSalonData(value: unknown): SalonData {
     if (!isString(id) || !isString(name) || !isAmount(currentRate) || typeof active !== 'boolean') throw new Error('A service in this backup is invalid.');
     return { id, name, currentRate, active };
   });
+  const rawCustomers = value.customers === undefined ? [] : value.customers;
+  if (!Array.isArray(rawCustomers)) throw new Error('The customer list in this backup is invalid.');
+  const customers: Customer[] = rawCustomers.map((item: unknown) => {
+    if (!isRecord(item)) throw new Error('A customer in this backup is invalid.');
+    const { id, name, phoneNumber } = item;
+    const normalizedPhone = isString(phoneNumber) ? normalizePhoneNumber(phoneNumber) : null;
+    if (!isString(id) || !id.trim() || !isString(name) || !name.trim() || !normalizedPhone) throw new Error('A customer in this backup is invalid.');
+    return { id: id.trim(), name: name.trim(), phoneNumber: normalizedPhone };
+  });
+  if (new Set(customers.map((customer) => customer.id)).size !== customers.length) throw new Error('Customer IDs in this backup must be unique.');
+  const customerIds = new Set(customers.map((customer) => customer.id));
   const workEntries: WorkEntry[] = value.workEntries.map((item: unknown) => {
     if (!isRecord(item)) throw new Error('A work entry in this backup is invalid.');
-    const { id, date, time, customerName, serviceId, serviceNameSnapshot, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt } = item;
+    const { id, date, time, customerName, customerId, serviceId, serviceNameSnapshot, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt } = item;
     if (!isString(id) || !isDate(date) || !isString(time) || !isString(customerName) || !isString(serviceId) ||
         !isString(serviceNameSnapshot) || !isString(stylistName) || !isAmount(totalAmount) || !isAmount(cashReceived) ||
-        !isAmount(onlineReceived) || !isString(createdAt) || !isString(updatedAt) || cashReceived + onlineReceived > totalAmount) {
+        !isAmount(onlineReceived) || !isString(createdAt) || !isString(updatedAt) || cashReceived + onlineReceived > totalAmount ||
+        (customerId !== undefined && customerId !== '' && (!isString(customerId) || !customerIds.has(customerId)))) {
       throw new Error('A work entry in this backup is invalid.');
     }
     const serviceItems = parseServiceItems(item, serviceId, serviceNameSnapshot, totalAmount);
-    return { id, date, time, customerName, serviceId: serviceItems[0].serviceId, serviceNameSnapshot: serviceItems.map((service) => service.serviceName).join(' + '), serviceItems, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt };
+    return { id, date, time, customerName, ...(isString(customerId) && customerId ? { customerId } : {}), serviceId: serviceItems[0].serviceId, serviceNameSnapshot: serviceItems.map((service) => service.serviceName).join(' + '), serviceItems, stylistName, totalAmount, cashReceived, onlineReceived, createdAt, updatedAt };
   });
   const recoveries: Recovery[] = value.recoveries.map((item: unknown) => {
     if (!isRecord(item)) throw new Error('A recovery in this backup is invalid.');
@@ -74,5 +87,5 @@ export function parseSalonData(value: unknown): SalonData {
     if (work.cashReceived + work.onlineReceived + total > work.totalAmount) throw new Error('Recovery amounts exceed a work entry balance.');
     recoveryTotals.set(work.id, total);
   }
-  return { schemaVersion: 1, services, workEntries, recoveries, expenses };
+  return { schemaVersion: 1, services, customers, workEntries, recoveries, expenses };
 }

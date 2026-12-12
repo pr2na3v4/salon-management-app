@@ -10,12 +10,14 @@ export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
 ];
 
 export type Service = { id: string; name: string; currentRate: number; active: boolean };
+export type Customer = { id: string; name: string; phoneNumber: string };
 export type WorkServiceSnapshot = { serviceId: string; serviceName: string; amount: number };
 export type WorkEntry = {
   id: string;
   date: string;
   time: string;
   customerName: string;
+  customerId?: string;
   serviceId: string;
   serviceNameSnapshot: string;
   serviceItems: WorkServiceSnapshot[];
@@ -45,13 +47,14 @@ export type Expense = {
 export type SalonData = {
   schemaVersion: 1;
   services: Service[];
+  customers: Customer[];
   workEntries: WorkEntry[];
   recoveries: Recovery[];
   expenses: Expense[];
 };
 
 export function emptySalonData(): SalonData {
-  return { schemaVersion: 1, services: [], workEntries: [], recoveries: [], expenses: [] };
+  return { schemaVersion: 1, services: [], customers: [], workEntries: [], recoveries: [], expenses: [] };
 }
 
 export function createId(prefix: string): string {

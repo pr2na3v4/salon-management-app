@@ -39,6 +39,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="expenses" options={{ title: 'Expenses' }} />
       <Tabs.Screen name="balances" options={{ title: 'Balances' }} />
       <Tabs.Screen name="more" options={{ title: 'More' }} />
+      <Tabs.Screen name="customers" options={{ href: null }} />
     </Tabs>
   );
 }

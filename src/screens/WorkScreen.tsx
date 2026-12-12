@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as SMS from 'expo-sms';
 import { useRouter } from 'expo-router';
 import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, SearchField, TextField } from '@/components/ui';
 import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
@@ -7,6 +8,7 @@ import type { WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
+import { buildBillMessage } from '@/services/billingMessage';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -22,14 +24,22 @@ export default function WorkScreen() {
   const [formDate, setFormDate] = useState(date);
   const [time, setTime] = useState(localTimeString());
   const [customerName, setCustomerName] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
   const [stylistName, setStylistName] = useState('');
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [servicePrices, setServicePrices] = useState<Record<string, number>>({});
   const [cash, setCash] = useState('');
   const [online, setOnline] = useState('');
   const [error, setError] = useState('');
+  const [sendingSmsId, setSendingSmsId] = useState('');
   const serviceOptions = data.services.filter((item) => item.active || (editing?.serviceItems ?? []).some((selected) => selected.serviceId === item.id));
   const totalAmount = selectedServiceIds.reduce((sum, id) => sum + (servicePrices[id] ?? 0), 0);
+  const selectedCustomer = data.customers.find((item) => item.id === customerId);
+  const matchingCustomers = useMemo(() => {
+    const query = customerSearch.trim().toLocaleLowerCase();
+    return data.customers.filter((item) => !query || `${item.name} ${item.phoneNumber}`.toLocaleLowerCase().includes(query)).slice(0, 5);
+  }, [data.customers, customerSearch]);
   const entries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return data.workEntries
@@ -47,6 +57,8 @@ export default function WorkScreen() {
     setFormDate(entry?.date ?? date);
     setTime(formatTime12Hour(entry?.time ?? localTimeString()));
     setCustomerName(entry?.customerName ?? '');
+    setCustomerId(entry?.customerId ?? '');
+    setCustomerSearch('');
     setStylistName(entry?.stylistName ?? '');
     setSelectedServiceIds(items.map((item) => item.serviceId));
     setServicePrices(Object.fromEntries(items.map((item) => [item.serviceId, item.amount])));
@@ -79,7 +91,7 @@ export default function WorkScreen() {
         return { serviceId: id, serviceName: historical?.serviceName ?? catalog?.name ?? '', amount: servicePrices[id] ?? catalog?.currentRate ?? 0 };
       });
       await saveWorkEntry({
-        id: editing?.id, date: formDate.trim(), time: normalizedTime, customerName: customerName.trim(),
+        id: editing?.id, date: formDate.trim(), time: normalizedTime, customerName: selectedCustomer?.name ?? customerName.trim(), customerId: customerId || undefined,
         serviceItems, stylistName: stylistName.trim(), totalAmount, cashReceived: Number(cash) || 0, onlineReceived: Number(online) || 0,
       });
       await triggerHaptic('success');
@@ -92,6 +104,26 @@ export default function WorkScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => { void triggerHaptic('confirm'); deleteWorkEntry(entry.id).catch(async (caught: unknown) => { await triggerHaptic('error'); Alert.alert('Could not delete', caught instanceof Error ? caught.message : 'Try again.'); }); } },
     ]);
+  }
+
+  async function messageBill(entry: WorkEntry) {
+    const customer = data.customers.find((item) => item.id === entry.customerId);
+    if (!customer) {
+      Alert.alert('Customer phone number needed', 'Link this work entry to a saved customer before creating a bill message.');
+      return;
+    }
+    setSendingSmsId(entry.id);
+    try {
+      if (!(await SMS.isAvailableAsync())) {
+        Alert.alert('Text messages unavailable', 'This phone cannot open the SMS composer right now.');
+        return;
+      }
+      await SMS.sendSMSAsync(customer.phoneNumber, buildBillMessage(entry, customer, data.recoveries));
+    } catch (caught) {
+      Alert.alert('Could not open text message', caught instanceof Error ? caught.message : 'Try again.');
+    } finally {
+      setSendingSmsId('');
+    }
   }
 
   return <Page>
@@ -117,7 +149,7 @@ export default function WorkScreen() {
         <View style={styles.entryTop}><View style={{ flex: 1, gap: 4 }}><Text style={styles.serviceName}>{entry.serviceNameSnapshot}</Text><Text style={styles.muted}>{dateView === 'all' ? `${displayDate(entry.date)} · ` : ''}{formatTime12Hour(entry.time)}{entry.customerName ? ` · ${entry.customerName}` : ' · Customer not named'}</Text></View><Text style={styles.amount}>{formatINR(entry.totalAmount)}</Text></View>
         {entry.stylistName ? <Text style={styles.stylist}>Stylist · {entry.stylistName}</Text> : null}
         <View style={styles.badges}><Badge tone="sage">Cash {formatINR(entry.cashReceived)}</Badge><Badge tone="sage">Online {formatINR(entry.onlineReceived)}</Badge>{due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}</View>
-        <View style={styles.entryActions}><Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
+        <View style={styles.entryActions}>{entry.customerId ? <Button title={sendingSmsId === entry.id ? 'Opening…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} /> : null}<Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
       </Card>;
     })}
     <FormSheet visible={visible} title={editing ? 'Edit work' : 'New work entry'} onClose={() => setVisible(false)}>
@@ -125,7 +157,21 @@ export default function WorkScreen() {
       <Card style={styles.totalCard}><View style={styles.totalRow}><Text style={styles.totalLabel}>Total service amount</Text><Text style={styles.totalValue}>{formatINR(totalAmount)}</Text></View><Text style={styles.formHint}>Selected service prices are added automatically.</Text></Card>
       <TextField label="Date (YYYY-MM-DD)" value={formDate} onChangeText={setFormDate} placeholder="2026-12-06" />
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Time (12-hour)" value={time} onChangeText={setTime} placeholder="9:30 AM" /></View><View style={{ flex: 1 }}><TextField label="Stylist (optional)" value={stylistName} onChangeText={setStylistName} placeholder="Name" /></View></View>
-      <TextField label="Customer (optional)" value={customerName} onChangeText={setCustomerName} placeholder="Customer name" />
+      <Card style={styles.customerPicker}>
+        <Text style={styles.customerPickerTitle}>Saved customer (optional)</Text>
+        {selectedCustomer ? <View style={styles.selectedCustomer}>
+          <View style={{ flex: 1, gap: 3 }}><Text style={styles.customerMatchName}>{selectedCustomer.name}</Text><Text style={styles.formHint}>{selectedCustomer.phoneNumber}</Text></View>
+          <Button title="Clear" variant="quiet" compact onPress={() => setCustomerId('')} />
+        </View> : <>
+          <SearchField value={customerSearch} onChangeText={setCustomerSearch} placeholder="Search saved customers" />
+          {matchingCustomers.map((customer) => <Pressable key={customer.id} style={styles.customerMatch} accessibilityRole="button" onPress={() => { setCustomerId(customer.id); setCustomerName(customer.name); setCustomerSearch(''); }}>
+            <Text style={styles.customerMatchName}>{customer.name}</Text><Text style={styles.formHint}>{customer.phoneNumber}</Text>
+          </Pressable>)}
+          {!matchingCustomers.length ? <Text style={styles.formHint}>{data.customers.length ? 'No matching customer. Try another search.' : 'No customer profiles saved yet.'}</Text> : null}
+          <Button title="Manage customers" variant="secondary" onPress={() => router.push('/customers')} />
+          <TextField label="Customer name for this visit (optional)" value={customerName} onChangeText={setCustomerName} placeholder="Name only; not saved to the customer list" />
+        </>}
+      </Card>
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Cash received (₹)" value={cash} onChangeText={setCash} keyboardType="decimal-pad" placeholder="0" /></View><View style={{ flex: 1 }}><TextField label="Online received (₹)" value={online} onChangeText={setOnline} keyboardType="decimal-pad" placeholder="0" /></View></View>
       <Text style={styles.formHint}>Remaining {formatINR(Math.max(0, totalAmount - (Number(cash) || 0) - (Number(online) || 0)))} will be tracked as unpaid.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -142,5 +188,9 @@ const styles = StyleSheet.create({
   entryCard: { gap: spacing.md }, entryTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }, serviceName: { color: colors.ink, fontSize: 16, fontWeight: '700' }, amount: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 }, stylist: { color: colors.muted, fontSize: 12 }, badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }, entryActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   twoFields: { flexDirection: 'row', gap: spacing.md }, formHint: { color: colors.muted, fontSize: 13, lineHeight: 19 }, error: { color: colors.warning, fontSize: 13, fontWeight: '600' },
+  customerPicker: { gap: spacing.sm }, customerPickerTitle: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  selectedCustomer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: spacing.md },
+  customerMatch: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 3 },
+  customerMatchName: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   noService: { backgroundColor: colors.accentSoft }, noServiceText: { color: colors.ink, fontSize: 14, lineHeight: 20 }, totalCard: { backgroundColor: colors.accentSoft },
 });

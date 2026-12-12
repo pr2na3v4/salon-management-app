@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { getOutstandingForEntry } from '@/domain/ledger';
-import { createId, emptySalonData, type Expense, type Recovery, type SalonData, type Service, type WorkEntry, type WorkServiceSnapshot } from '@/domain/models';
-import { validateExpense, validateRecovery, validateWorkEntry } from '@/domain/validation';
+import { createId, emptySalonData, type Customer, type Expense, type Recovery, type SalonData, type Service, type WorkEntry, type WorkServiceSnapshot } from '@/domain/models';
+import { normalizePhoneNumber, validateExpense, validateRecovery, validateWorkEntry } from '@/domain/validation';
 import { parseSalonData } from '@/domain/backupValidation';
 import { loadSalonData, saveSalonData } from '@/data/salonRepository';
 
@@ -13,6 +13,7 @@ type SalonContextValue = {
   isReady: boolean;
   storageError: string | null;
   saveService(input: ServiceInput): Promise<void>;
+  saveCustomer(input: { id?: string; name: string; phoneNumber: string }): Promise<void>;
   archiveService(id: string): Promise<void>;
   saveWorkEntry(input: WorkInput): Promise<void>;
   deleteWorkEntry(id: string): Promise<void>;
@@ -79,12 +80,28 @@ export function SalonProvider({ children }: PropsWithChildren) {
     await commit((previous) => ({ ...previous, services: previous.services.map((item) => item.id === id ? { ...item, active: false } : item) }));
   }, [commit]);
 
+  const saveCustomer = useCallback(async (input: { id?: string; name: string; phoneNumber: string }) => {
+    const name = input.name.trim();
+    const phoneNumber = normalizePhoneNumber(input.phoneNumber);
+    if (!name) throw new Error('Enter the customer name.');
+    if (!phoneNumber) throw new Error('Enter a phone number with 7–15 digits. You may include a leading +.');
+    await commit((previous) => {
+      const existing = input.id ? previous.customers.find((item) => item.id === input.id) : undefined;
+      if (input.id && !existing) throw new Error('This customer could not be found. Refresh the customer list and try again.');
+      const customer: Customer = { id: existing?.id ?? createId('customer'), name, phoneNumber };
+      const customers = existing ? previous.customers.map((item) => item.id === existing.id ? customer : item) : [...previous.customers, customer];
+      return { ...previous, customers };
+    });
+  }, [commit]);
+
   const saveWorkEntry = useCallback(async (input: WorkInput) => {
     const validation = validateWorkEntry(input);
     if (!validation.valid) throw new Error(validation.message);
     const now = new Date().toISOString();
     await commit((previous) => {
       const existing = input.id ? previous.workEntries.find((item) => item.id === input.id) : undefined;
+      const linkedCustomer = input.customerId ? previous.customers.find((item) => item.id === input.customerId) : undefined;
+      if (input.customerId && !linkedCustomer) throw new Error('Choose a customer from the saved customer list.');
       const serviceItems: WorkServiceSnapshot[] = input.serviceItems.map((item) => {
         const known = previous.services.find((service) => service.id === item.serviceId);
         const historic = existing?.serviceItems.find((service) => service.serviceId === item.serviceId);
@@ -94,6 +111,7 @@ export function SalonProvider({ children }: PropsWithChildren) {
       });
       const entry: WorkEntry = {
         ...input,
+        customerName: linkedCustomer?.name ?? input.customerName.trim(),
         id: existing?.id ?? createId('work'),
         serviceId: serviceItems[0].serviceId,
         serviceNameSnapshot: serviceItems.map((item) => item.serviceName).join(' + '),
@@ -147,8 +165,8 @@ export function SalonProvider({ children }: PropsWithChildren) {
     await commit(() => parsed, true);
   }, [commit]);
 
-  const value = useMemo(() => ({ data, isReady, storageError, saveService, archiveService, saveWorkEntry, deleteWorkEntry, saveExpense, deleteExpense, saveRecovery, replaceData }),
-    [data, isReady, storageError, saveService, archiveService, saveWorkEntry, deleteWorkEntry, saveExpense, deleteExpense, saveRecovery, replaceData]);
+  const value = useMemo(() => ({ data, isReady, storageError, saveService, saveCustomer, archiveService, saveWorkEntry, deleteWorkEntry, saveExpense, deleteExpense, saveRecovery, replaceData }),
+    [data, isReady, storageError, saveService, saveCustomer, archiveService, saveWorkEntry, deleteWorkEntry, saveExpense, deleteExpense, saveRecovery, replaceData]);
   return <SalonContext.Provider value={value}>{children}</SalonContext.Provider>;
 }
 
