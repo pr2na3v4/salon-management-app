@@ -3,7 +3,7 @@
 ## Version 1 — Local daily cashflow
 
 - One salon and one phone.
-- Daily service work, cash and online receipts, expenses, customer balances, recoveries, service prices, date-range reports, CSV export, and JSON backup/restore.
+- Daily service work, cash and online receipts, expenses, customer balances, recoveries, service prices, date-range reports, Excel reports, Excel backup/restore, and support for legacy JSON backups.
 - No cloud database, accounts, or cross-device sync.
 
 ## Version 2 — Protected backup and optional sync

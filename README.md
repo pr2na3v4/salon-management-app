@@ -18,7 +18,7 @@ Version 1 saves records on this phone with local storage. It has no cloud databa
 ## Start the app
 
 1. Install Node.js 22 or newer.
-2. In this folder, run `npm install`.
+2. In this folder, run `npm ci` (the repository includes a lockfile).
 3. Run `npx expo start`.
 4. Open the QR code with Expo Go on an Android or iPhone on the same network.
 
@@ -26,7 +26,7 @@ The app uses the Expo SDK version listed in `package.json`. A production store b
 
 ## Download an Android APK
 
-Each code update pushed to the `version-1` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
+Each code update pushed to the `main` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
 
 This APK is signed for direct installation on a phone. It is not a Google Play release build.
 

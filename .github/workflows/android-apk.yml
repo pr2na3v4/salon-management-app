@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches:
-      - version-1
+      - main
     paths:
       - .github/workflows/android-apk.yml
       - app.json

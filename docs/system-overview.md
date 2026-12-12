@@ -11,8 +11,8 @@ Salon Cashflow is a phone-first salon work and cashflow ledger. The owner can re
 - **Expenses:** dated spending with separate salon, household, grocery, medicine, and other categories.
 - **Balances:** outstanding work grouped by customer, with partial or full recovery entry.
 - **Services & prices:** editable list used to start new work entries.
-- **Reports:** day or date-range summaries and a shareable CSV.
-- **Backup & settings:** JSON export and restore.
+- **Reports:** day or date-range summaries and a shareable Excel workbook.
+- **Backup & settings:** Excel export and restore, with support for older JSON backups.
 
 ## Financial definitions
 
@@ -23,6 +23,6 @@ Salon Cashflow is a phone-first salon work and cashflow ledger. The owner can re
 
 ## Data flow and limits
 
-The Expo app stores a versioned `SalonData` value in on-device AsyncStorage. Screens update this value through the SalonProvider and repository; calculations for balances and reports are derived from the saved work, recovery, and expense records. No app account, remote API, cloud database, or cross-phone sync is configured. A JSON backup is an explicit file the owner chooses to share or restore.
+The Expo app stores a versioned `SalonData` value in on-device AsyncStorage. Screens update this value through the SalonProvider and repository; calculations for balances and reports are derived from the saved work, recovery, and expense records. No app account, remote API, cloud database, or cross-phone sync is configured. An Excel backup is an explicit workbook the owner chooses to share or restore; the app also accepts supported legacy JSON backups.
 
 An app uninstall, device reset, or device loss may remove local records unless the owner has exported a backup. Backup restore replaces the phone’s current ledger after the selected file is parsed and validated.
