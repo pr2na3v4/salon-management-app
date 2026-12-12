@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as SMS from 'expo-sms';
 import { useRouter } from 'expo-router';
 import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, SearchField, TextField } from '@/components/ui';
 import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
@@ -8,7 +7,7 @@ import type { WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
-import { buildBillMessage } from '@/services/billingMessage';
+import { openBillSmsComposer } from '@/services/billingSms';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -114,11 +113,7 @@ export default function WorkScreen() {
     }
     setSendingSmsId(entry.id);
     try {
-      if (!(await SMS.isAvailableAsync())) {
-        Alert.alert('Text messages unavailable', 'This phone cannot open the SMS composer right now.');
-        return;
-      }
-      await SMS.sendSMSAsync(customer.phoneNumber, buildBillMessage(entry, customer, data.recoveries));
+      await openBillSmsComposer(entry, customer, data.recoveries);
     } catch (caught) {
       Alert.alert('Could not open text message', caught instanceof Error ? caught.message : 'Try again.');
     } finally {

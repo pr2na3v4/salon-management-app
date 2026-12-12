@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Button, Card, EmptyState, FormSheet, Heading, Notice, Page, SearchField, TextField } from '@/components/ui';
 import type { Customer } from '@/domain/models';
 import { useSalon } from '@/state/SalonProvider';
@@ -7,6 +8,7 @@ import { colors, spacing } from '@/theme';
 
 export default function CustomersScreen() {
   const { data, isReady, storageError, saveCustomer } = useSalon();
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -49,10 +51,11 @@ export default function CustomersScreen() {
     {!isReady ? <Card><Text style={styles.muted}>Opening your customer list…</Text></Card> : null}
     {!customers.length && isReady ? <EmptyState title={query.trim() ? 'No matching customers' : 'No customers saved yet'} message={query.trim() ? 'Try another name or phone number.' : 'Add a customer to reuse their phone number when recording work.'} /> : null}
     {customers.map((customer) => <Card key={customer.id} style={styles.customerCard}>
-      <View style={styles.customerInfo}>
+      <Pressable accessibilityRole="button" style={styles.customerInfo} onPress={() => router.push({ pathname: '/customer/[id]', params: { id: customer.id } })}>
         <Text style={styles.customerName}>{customer.name}</Text>
         <Text style={styles.phone}>{customer.phoneNumber}</Text>
-      </View>
+        <Text style={styles.detailHint}>View bills and history</Text>
+      </Pressable>
       <Button title="Edit" variant="secondary" compact onPress={() => openForm(customer)} disabled={!!storageError} />
     </Card>)}
     <FormSheet visible={visible} title={editing ? 'Edit customer' : 'Add customer'} onClose={() => setVisible(false)}>
@@ -70,5 +73,6 @@ const styles = StyleSheet.create({
   customerInfo: { flex: 1, gap: spacing.xs },
   customerName: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   phone: { color: colors.accentDark, fontSize: 14, fontWeight: '600' },
+  detailHint: { color: colors.muted, fontSize: 12 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 });

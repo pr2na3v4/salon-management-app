@@ -56,6 +56,16 @@ export function getRangeSummary(data: SalonData, startDate: string, endDate: str
   return buildSummary(data, work, recoveries, expenses);
 }
 
+export function getPaymentCountsInRange(data: SalonData, startDate: string, endDate: string): { cash: number; online: number } {
+  const inRange = (date: string) => date >= startDate && date <= endDate;
+  const workEntries = data.workEntries.filter((item) => inRange(item.date));
+  const recoveries = data.recoveries.filter((item) => inRange(item.date));
+  return {
+    cash: workEntries.filter((item) => item.cashReceived > 0).length + recoveries.filter((item) => item.paymentMethod === 'cash' && item.amount > 0).length,
+    online: workEntries.filter((item) => item.onlineReceived > 0).length + recoveries.filter((item) => item.paymentMethod === 'online' && item.amount > 0).length,
+  };
+}
+
 export type CustomerBalance = { customerName: string; workEntries: WorkEntry[]; outstanding: number };
 export function getCustomerBalances(data: SalonData): CustomerBalance[] {
   const grouped = new Map<string, CustomerBalance>();

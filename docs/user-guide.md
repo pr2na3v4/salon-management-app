@@ -19,11 +19,17 @@ Select a date and add an amount. Choose **All dates** to review earlier expenses
 
 Use the left and right arrows on **Daily cashflow** to choose the date to review. The home totals update to show that day’s service value, cash, online receipts, expenses, and net cashflow. Tap **Today** to return to the current date. Open balances remain a whole-ledger total.
 
+On Saturdays, Home switches to the current Sunday-through-Saturday closeout report. It shows service value, cash and online totals with payment counts, expenses by category, and a seven-day chart. On other days, a daily financial graph appears at the bottom of the selected-day dashboard.
+
 The redesigned bottom tabs open Today, Work, Expenses, Balances, and More. On Android, the phone’s system navigation bar hides 1.5 seconds after opening the app, changing screens, or closing the keyboard; it can be revealed again with the phone’s usual swipe gesture.
 
 ## Customer balances
 
 A service with some amount unpaid appears in **Balances**. Open the relevant work entry and tap **Recover** when money arrives. Enter the recovery date, amount, and whether it was cash or online. Partial payments reduce the amount still owed. Recovery cannot exceed the remaining balance.
+
+## Customers and bills
+
+Add a customer in **More → Customers** before recording a billable visit. Search the saved list when adding work and select the matching profile to use its saved phone number for a bill SMS. Open a customer card to see visit and bill history, amounts paid, and the current outstanding balance. Each bill can open a prepared message in the phone’s Messages app; review it and tap Send yourself. Older name-only visits stay unlinked until you choose a profile when editing.
 
 ## Reports
 
@@ -40,3 +46,5 @@ The app stores data on this phone only and does not sync to other devices. Expor
 Open **More → Backup & settings** and tap **Enable phone reminders** to allow local notifications. Daily cashflow and close reminders use your phone’s local time. The cashflow summary is scheduled for the next 14 days and is refreshed when the app opens or saved records change. Unpaid balances can be reminded once after a chosen 1–30 days while they remain open. On Saturdays, the app can remind you of the Sunday-to-Saturday cash and online totals (including recoveries) and to save an Excel backup. Adjust reminder times in 12-hour format and save the settings. Saturday amounts use the latest records available when the app last refreshed the reminder; open the app after adding records so the amount is current. Phone notification and battery settings may delay reminders.
 
 Turn **Vibration feedback** on or off in the same settings screen. Vibration is used for important saves, errors, and confirmations rather than every tap.
+
+V3 also shows whether notifications are allowed and how many reminders are currently scheduled. If daily reminders are missing, check the counts and any recent schedule error, then use **Send test notification in 5 seconds** to confirm the phone can display a Salon Cashflow notification. Android may deliver best-effort reminders later than the selected time.

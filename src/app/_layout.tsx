@@ -90,6 +90,7 @@ export default function RootLayout() {
         <Stack.Screen name="services" />
         <Stack.Screen name="reports" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="customer/[id]" />
       </Stack>
     </SalonProvider>
   );

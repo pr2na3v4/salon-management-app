@@ -6,6 +6,17 @@ import { formatINR, localDateString } from '@/domain/format';
 import type { SalonData } from '@/domain/models';
 
 const OWNER = 'salon-cashflow-v2';
+const TEST_OWNER = 'salon-cashflow-test';
+const reminderKinds = ['daily-summary', 'daily-close', 'unpaid', 'weekly-totals', 'weekly-backup'] as const;
+export type ReminderKind = typeof reminderKinds[number];
+export type ReminderStatus = {
+  permissionGranted: boolean;
+  remindersEnabled: boolean;
+  scheduledCounts: Record<ReminderKind, number>;
+  nextScheduledAt: Record<ReminderKind, string | null>;
+  lastError: string | null;
+};
+let lastRefreshError: string | null = null;
 let refreshQueue: Promise<void> = Promise.resolve();
 
 async function prepareChannel() {
@@ -22,6 +33,65 @@ export async function requestLocalNotificationPermission(): Promise<boolean> {
   if (current.granted) return true;
   const requested = await Notifications.requestPermissionsAsync();
   return requested.granted;
+}
+
+export async function getReminderStatus(): Promise<ReminderStatus> {
+  const [permissions, scheduled, preferences] = await Promise.all([
+    Notifications.getPermissionsAsync(),
+    Notifications.getAllScheduledNotificationsAsync(),
+    loadPreferences(),
+  ]);
+  const scheduledCounts: Record<ReminderKind, number> = {
+    'daily-summary': 0, 'daily-close': 0, unpaid: 0, 'weekly-totals': 0, 'weekly-backup': 0,
+  };
+  const nextScheduledAt: Record<ReminderKind, string | null> = {
+    'daily-summary': null, 'daily-close': null, unpaid: null, 'weekly-totals': null, 'weekly-backup': null,
+  };
+  for (const request of scheduled) {
+    if (!owned(request)) continue;
+    const kind = request.content.data?.kind;
+    if (typeof kind !== 'string' || !reminderKinds.includes(kind as ReminderKind)) continue;
+    const reminderKind = kind as ReminderKind;
+    scheduledCounts[reminderKind] += 1;
+    const nextAt = getNextScheduledAt(request.trigger);
+    if (nextAt && (!nextScheduledAt[reminderKind] || nextAt < nextScheduledAt[reminderKind]!)) {
+      nextScheduledAt[reminderKind] = nextAt;
+    }
+  }
+  return { permissionGranted: permissions.granted, remindersEnabled: preferences.notificationsEnabled, scheduledCounts, nextScheduledAt, lastError: lastRefreshError };
+}
+
+function getNextScheduledAt(trigger: Notifications.NotificationRequest['trigger']): string | null {
+  if (!trigger || typeof trigger !== 'object') return null;
+  const fields = trigger as unknown as Record<string, unknown>;
+  const now = new Date();
+  let next: Date | null = null;
+  if (fields.type === 'date') {
+    const timestamp = typeof fields.timestamp === 'number' ? fields.timestamp : typeof fields.date === 'number' ? fields.date : null;
+    const dateValue = fields.date instanceof Date ? fields.date : null;
+    if (timestamp !== null) next = new Date(timestamp < 100_000_000_000 ? timestamp * 1000 : timestamp);
+    else if (dateValue) next = dateValue;
+  } else if ((fields.type === 'daily' || fields.type === 'weekly') && typeof fields.hour === 'number' && typeof fields.minute === 'number') {
+    next = new Date(now);
+    next.setHours(fields.hour, fields.minute, 0, 0);
+    if (fields.type === 'weekly' && typeof fields.weekday === 'number') {
+      const targetDay = fields.weekday - 1;
+      let days = (targetDay - now.getDay() + 7) % 7;
+      if (days === 0 && next.getTime() <= now.getTime()) days = 7;
+      next.setDate(next.getDate() + days);
+    } else if (next.getTime() <= now.getTime()) {
+      next.setDate(next.getDate() + 1);
+    }
+  }
+  return next && next.getTime() > now.getTime() ? next.toISOString() : null;
+}
+
+export async function sendTestReminder(): Promise<void> {
+  if (!(await requestLocalNotificationPermission())) throw new Error('Allow Salon Cashflow notifications in your phone settings, then try again.');
+  await Notifications.scheduleNotificationAsync({
+    content: { title: 'Salon Cashflow test reminder', body: 'Your phone can show Salon Cashflow notifications.', data: { owner: TEST_OWNER, kind: 'test' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, ...(Platform.OS === 'android' ? { channelId: 'salon-reminders' } : {}) },
+  });
 }
 
 function owned(request: Notifications.NotificationRequest): boolean {
@@ -165,7 +235,15 @@ async function syncReminders(data: SalonData): Promise<void> {
 }
 
 export function refreshSalonReminders(data: SalonData): Promise<void> {
-  const current = refreshQueue.then(() => syncReminders(data));
+  const current = refreshQueue.then(async () => {
+    try {
+      await syncReminders(data);
+      lastRefreshError = null;
+    } catch (error) {
+      lastRefreshError = error instanceof Error ? error.message : 'Phone reminders could not be scheduled.';
+      throw error;
+    }
+  });
   refreshQueue = current.catch(() => undefined);
   return current;
 }

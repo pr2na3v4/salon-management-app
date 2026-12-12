@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Button, Card, Heading, Notice, Page, TextField } from '@/components/ui';
 import { createSalonBackupWorkbook, pickSalonBackup, shareWorkbook } from '@/services/excel';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, spacing } from '@/theme';
 import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, type ReminderPreferences } from '@/data/preferencesRepository';
 import { formatTime12Hour, parseTime12Hour } from '@/domain/format';
-import { refreshSalonReminders, requestLocalNotificationPermission } from '@/services/notifications';
+import { getReminderStatus, refreshSalonReminders, requestLocalNotificationPermission, sendTestReminder, type ReminderStatus } from '@/services/notifications';
 import { triggerHaptic } from '@/services/haptics';
 
 type ClockKey = 'dailySummary' | 'dailyClose' | 'weeklyTotals' | 'weeklyBackup';
@@ -23,10 +24,25 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [statusError, setStatusError] = useState('');
+  const [reminderStatus, setReminderStatus] = useState<ReminderStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [preferences, setPreferences] = useState<ReminderPreferences>(DEFAULT_PREFERENCES);
   const [timeInputs, setTimeInputs] = useState(initialTimeInputs);
   const [unpaidDays, setUnpaidDays] = useState(String(DEFAULT_PREFERENCES.unpaid.days));
+
+  const refreshReminderStatus = useCallback(async () => {
+    try {
+      setReminderStatus(await getReminderStatus());
+      setStatusError('');
+    } catch (caught) {
+      setStatusError(caught instanceof Error ? caught.message : 'Phone reminder status could not be read.');
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void refreshReminderStatus();
+  }, [refreshReminderStatus]));
 
   useEffect(() => {
     loadPreferences().then((saved) => {
@@ -63,6 +79,7 @@ export default function SettingsScreen() {
       await savePreferences(next);
       setPreferences(next);
       await refreshSalonReminders(data);
+      await refreshReminderStatus();
       setMessage('Reminders are on and use your phone’s local time.');
       await triggerHaptic('success');
     } catch (caught) {
@@ -101,11 +118,23 @@ export default function SettingsScreen() {
       await savePreferences(next);
       setPreferences(next);
       await refreshSalonReminders(data);
+      await refreshReminderStatus();
       setMessage('Reminder settings saved on this phone.');
       await triggerHaptic('success');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Reminder settings could not be saved.');
       await triggerHaptic('error');
+    } finally { setBusy(false); }
+  }
+
+  async function sendTest() {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await sendTestReminder();
+      setMessage('A test notification is scheduled in about five seconds. Check the phone notification shade.');
+      await refreshReminderStatus();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The test notification could not be scheduled.');
     } finally { setBusy(false); }
   }
 
@@ -161,6 +190,20 @@ export default function SettingsScreen() {
       <Text style={styles.body}>Daily reminders use your phone’s local time. Saturday totals cover Sunday through Saturday and include cash and online recoveries saved on this phone.</Text>
       <Text style={styles.body}>{preferences.notificationsEnabled ? 'Reminders are enabled.' : 'Allow notifications to receive reminders.'}</Text>
       <Button title={busy ? 'Working…' : preferences.notificationsEnabled ? 'Refresh phone reminders' : 'Enable phone reminders'} variant="secondary" onPress={() => void turnOnReminders()} disabled={busy || !loaded} />
+      <View style={styles.statusPanel}>
+        <Text style={styles.cardTitle}>Phone reminder status</Text>
+        <Text style={styles.body}>{reminderStatus ? `Notifications ${reminderStatus.permissionGranted ? 'allowed' : 'blocked'} · ${reminderStatus.remindersEnabled ? 'reminders enabled' : 'reminders turned off'}` : 'Checking the phone’s notification settings…'}</Text>
+        {reminderStatus ? <Text style={styles.body}>Scheduled now · Daily summary {reminderStatus.scheduledCounts['daily-summary']} · Daily close {reminderStatus.scheduledCounts['daily-close']} · Unpaid {reminderStatus.scheduledCounts.unpaid} · Saturday totals {reminderStatus.scheduledCounts['weekly-totals']} · Saturday backup {reminderStatus.scheduledCounts['weekly-backup']}</Text> : null}
+        {reminderStatus ? <Text style={styles.body}>Next expected · {([
+          ['Daily summary', 'daily-summary'], ['Daily close', 'daily-close'], ['Unpaid balance', 'unpaid'], ['Saturday totals', 'weekly-totals'], ['Saturday backup', 'weekly-backup'],
+        ] as const).map(([label, kind]) => {
+          const value = reminderStatus.nextScheduledAt[kind];
+          return `${label}: ${value ? new Date(value).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'not scheduled'}`;
+        }).join(' · ')}</Text> : null}
+        {reminderStatus?.lastError ? <Notice>Last schedule problem: {reminderStatus.lastError}</Notice> : null}
+        {statusError ? <Notice>{statusError}</Notice> : null}
+        <Button title={busy ? 'Working…' : 'Send test notification in 5 seconds'} variant="secondary" onPress={() => void sendTest()} disabled={busy} />
+      </View>
       {renderClock('dailySummary', 'Daily cashflow summary', 'A reminder with today’s cash, online receipts, and expenses.')}
       {renderClock('dailyClose', 'Daily expense and close reminder', 'A prompt to enter remaining expenses and review the day.')}
       <View style={styles.reminderItem}>
@@ -193,6 +236,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.md }, cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' }, body: { color: colors.muted, fontSize: 14, lineHeight: 21 }, footnote: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  card: { gap: spacing.md }, statusPanel: { gap: spacing.sm, backgroundColor: colors.background, borderRadius: 12, padding: spacing.md }, cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' }, body: { color: colors.muted, fontSize: 14, lineHeight: 21 }, footnote: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   reminderItem: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, gap: spacing.md }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md }, flex: { flex: 1 }, twoFields: { flexDirection: 'row', gap: spacing.md },
 });

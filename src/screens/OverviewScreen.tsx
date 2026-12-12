@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Heading, Notice, Page } from '@/components/ui';
-import { getDailySummary } from '@/domain/ledger';
+import { getDailySummary, getPaymentCountsInRange, getRangeSummary } from '@/domain/ledger';
 import { displayDate, formatINR, localDateString, shiftDate } from '@/domain/format';
+import { EXPENSE_CATEGORIES } from '@/domain/models';
+import { FinanceChart, type FinanceChartPoint, type FinanceChartSeries } from '@/components/FinanceChart';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, radius, spacing } from '@/theme';
 
@@ -14,13 +16,75 @@ function Metric({ label, value, tone = 'normal' }: { label: string; value: numbe
   </View>;
 }
 
+function PaymentMetric({ label, value, count }: { label: string; value: number; count: number }) {
+  return <View style={[styles.metric, styles.metricGood]}>
+    <Text style={styles.metricLabel}>{label}</Text>
+    <Text style={styles.metricValue}>{formatINR(value)}</Text>
+    <Text style={styles.metricCaption}>{count} {count === 1 ? 'payment' : 'payments'}</Text>
+  </View>;
+}
+
+const chartSeries: FinanceChartSeries[] = [
+  { key: 'service', label: 'Service value', color: colors.accentDark },
+  { key: 'cash', label: 'Cash', color: colors.sage },
+  { key: 'online', label: 'Online', color: '#4C8AA6' },
+  { key: 'expenses', label: 'Expenses', color: colors.warning },
+];
+
 export default function OverviewScreen() {
   const { data, isReady, storageError } = useSalon();
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState(localDateString());
   const today = localDateString();
+  const saturday = new Date().getDay() === 6;
+  const weekStart = shiftDate(today, -new Date().getDay());
+  const weekEnd = shiftDate(weekStart, 6);
   const summary = useMemo(() => getDailySummary(data, selectedDate), [data, selectedDate]);
+  const weeklySummary = useMemo(() => getRangeSummary(data, weekStart, weekEnd), [data, weekStart, weekEnd]);
+  const weeklyCounts = useMemo(() => getPaymentCountsInRange(data, weekStart, weekEnd), [data, weekStart, weekEnd]);
+  const dailyChart: FinanceChartPoint[] = [{
+    label: displayDate(selectedDate),
+    values: { service: summary.serviceValue, cash: summary.cashReceived, online: summary.onlineReceived, expenses: summary.expenses },
+  }];
+  const weeklyChart: FinanceChartPoint[] = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const date = shiftDate(weekStart, index);
+    const day = getDailySummary(data, date);
+    const [year, month, dateOfMonth] = date.split('-').map(Number);
+    const label = new Intl.DateTimeFormat('en-IN', { weekday: 'short' }).format(new Date(year, month - 1, dateOfMonth));
+    return { label, values: { service: day.serviceValue, cash: day.cashReceived, online: day.onlineReceived, expenses: day.expenses } };
+  }), [data, weekStart]);
   const openEntries = data.workEntries.filter((entry) => entry.totalAmount - entry.cashReceived - entry.onlineReceived - data.recoveries.filter((item) => item.workEntryId === entry.id).reduce((sum, item) => sum + item.amount, 0) > 0).length;
+
+  if (saturday) {
+    return <Page>
+      <Heading overline="SATURDAY CLOSEOUT" title="Weekly cashflow" subtitle={`${displayDate(weekStart)} – ${displayDate(weekEnd)} · Sunday through Saturday`} />
+      {storageError ? <Notice>{storageError} Changes may not be saved until the storage issue is resolved.</Notice> : null}
+      {!isReady ? <Card><Text style={styles.muted}>Opening your salon ledger…</Text></Card> : null}
+      <Card style={styles.hero}>
+        <Text style={styles.heroLabel}>WEEKLY NET CASHFLOW</Text>
+        <Text style={styles.heroValue}>{formatINR(weeklySummary.netCashflow)}</Text>
+        <Text style={styles.heroCaption}>Money received during the week, after expenses</Text>
+        <View style={styles.heroLine}><Text style={styles.heroSmall}>Received</Text><Text style={styles.heroSmallValue}>{formatINR(weeklySummary.totalReceived)}</Text></View>
+        <View style={styles.heroLine}><Text style={styles.heroSmall}>Expenses</Text><Text style={styles.heroSmallValue}>{formatINR(weeklySummary.expenses)}</Text></View>
+      </Card>
+      <View style={styles.grid}>
+        <PaymentMetric label="Cash payments" value={weeklySummary.cashReceived} count={weeklyCounts.cash} />
+        <PaymentMetric label="Online payments" value={weeklySummary.onlineReceived} count={weeklyCounts.online} />
+        <Metric label="Service value" value={weeklySummary.serviceValue} />
+        <Metric label="Total expenses" value={weeklySummary.expenses} tone="warm" />
+      </View>
+      <Card style={styles.categoryCard}>
+        <Text style={styles.quickTitle}>Expenses by category</Text>
+        {EXPENSE_CATEGORIES.map((category) => <View key={category.value} style={styles.categoryLine}>
+          <Text style={styles.categoryName}>{category.label}</Text>
+          <Text style={styles.categoryAmount}>{formatINR(weeklySummary.expensesByCategory[category.value])}</Text>
+        </View>)}
+      </Card>
+      <FinanceChart title="This week" series={chartSeries} points={weeklyChart} />
+      <Text style={styles.footnote}>Your records stay on this phone. Export a backup in More → Backup & settings.</Text>
+    </Page>;
+  }
+
   return <Page>
     <Heading overline="YOUR SALON, AT A GLANCE" title="Daily cashflow" subtitle="Income and expenses for the selected day." />
     {storageError ? <Notice>{storageError} Changes may not be saved until the storage issue is resolved.</Notice> : null}
@@ -59,6 +123,7 @@ export default function OverviewScreen() {
       <View style={styles.row}><Text style={styles.smallTitle}>Unpaid work</Text><Text style={styles.count}>{openEntries}</Text></View>
       <Text style={styles.muted}>Open customer balances are kept separate from cash received.</Text>
     </Card>
+    <FinanceChart title="Daily financial graph" series={chartSeries} points={dailyChart} />
     <Text style={styles.footnote}>Your records stay on this phone. Export a backup in More → Backup & settings.</Text>
   </Page>;
 }
@@ -80,8 +145,9 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   metric: { width: '48%', flexGrow: 1, minHeight: 92, padding: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, justifyContent: 'space-between' },
   metricGood: { backgroundColor: '#F4F8F2' }, metricWarm: { backgroundColor: '#FCF5EF' },
-  metricLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' }, metricValue: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  metricLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' }, metricValue: { color: colors.ink, fontSize: 18, fontWeight: '700' }, metricCaption: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   quickCard: { gap: spacing.sm }, quickTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' }, muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  categoryCard: { gap: spacing.sm }, categoryLine: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.xs }, categoryName: { color: colors.muted, fontSize: 13 }, categoryAmount: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   quickActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
   quickAction: { flex: 1, minHeight: 80, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, backgroundColor: colors.accentSoft, borderRadius: radius.md },
   actionIcon: { color: colors.accent, fontSize: 25, fontWeight: '500' }, actionText: { color: colors.accentDark, fontSize: 13, fontWeight: '700' },
