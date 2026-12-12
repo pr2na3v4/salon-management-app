@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { createId, emptySalonData, type Customer, type Expense, type Recovery, type SalonData, type Service, type WorkEntry, type WorkServiceSnapshot } from '@/domain/models';
 import { normalizePhoneNumber, validateExpense, validateRecovery, validateWorkEntry } from '@/domain/validation';
+import { normalizeCustomerName } from '@/domain/customers';
 import { parseSalonData } from '@/domain/backupValidation';
 import { loadSalonData, saveSalonData } from '@/data/salonRepository';
 
@@ -13,7 +14,7 @@ type SalonContextValue = {
   isReady: boolean;
   storageError: string | null;
   saveService(input: ServiceInput): Promise<void>;
-  saveCustomer(input: { id?: string; name: string; phoneNumber: string }): Promise<void>;
+  saveCustomer(input: { id?: string; name: string; phoneNumber: string }): Promise<Customer>;
   archiveService(id: string): Promise<void>;
   saveWorkEntry(input: WorkInput): Promise<void>;
   deleteWorkEntry(id: string): Promise<void>;
@@ -80,18 +81,24 @@ export function SalonProvider({ children }: PropsWithChildren) {
     await commit((previous) => ({ ...previous, services: previous.services.map((item) => item.id === id ? { ...item, active: false } : item) }));
   }, [commit]);
 
-  const saveCustomer = useCallback(async (input: { id?: string; name: string; phoneNumber: string }) => {
+  const saveCustomer = useCallback(async (input: { id?: string; name: string; phoneNumber: string }): Promise<Customer> => {
     const name = input.name.trim();
     const phoneNumber = normalizePhoneNumber(input.phoneNumber);
     if (!name) throw new Error('Enter the customer name.');
     if (!phoneNumber) throw new Error('Enter a phone number with 7–15 digits. You may include a leading +.');
+    let savedCustomer: Customer | undefined;
     await commit((previous) => {
       const existing = input.id ? previous.customers.find((item) => item.id === input.id) : undefined;
       if (input.id && !existing) throw new Error('This customer could not be found. Refresh the customer list and try again.');
+      const duplicate = previous.customers.find((item) => item.id !== existing?.id && normalizeCustomerName(item.name) === normalizeCustomerName(name) && normalizePhoneNumber(item.phoneNumber) === phoneNumber);
+      if (duplicate) throw new Error('This customer is already saved. Select the matching saved profile instead.');
       const customer: Customer = { id: existing?.id ?? createId('customer'), name, phoneNumber };
       const customers = existing ? previous.customers.map((item) => item.id === existing.id ? customer : item) : [...previous.customers, customer];
+      savedCustomer = customer;
       return { ...previous, customers };
     });
+    if (!savedCustomer) throw new Error('Customer could not be saved.');
+    return savedCustomer;
   }, [commit]);
 
   const saveWorkEntry = useCallback(async (input: WorkInput) => {

@@ -8,7 +8,7 @@ Make the home screen useful for daily work and Saturday closeout, make saved cus
 
 - Create a separate `version-3` branch from published `version-2`; keep V2 unchanged.
 - Keep all salon data and reminder settings on this phone. Add no database or account sync.
-- Customer profiles are created first in **Customers**. The work form searches and selects a saved profile before a bill SMS can be opened. A work entry may still be recorded without a customer, but it will not offer customer billing SMS.
+- Customer profiles can be created in **Customers** or directly from the work form. The work form captures a name and phone number, suggests matching saved profiles as the name is typed, and links the visit to the selected or newly saved profile. A visit can remain unnamed for a walk-in, but partial customer details must be saved as a profile before saving the work. Existing unlinked historical entries remain editable without guessing a match.
 - Saturday means the device's local calendar day. The Saturday home screen replaces the daily dashboard with the current Sunday-through-Saturday report. Other days keep the selected-day dashboard.
 - Show both collected amounts and transaction counts for cash and online payments. A transaction is a nonzero cash/online amount on a work entry or a recovery recorded by that payment method.
 - Use the current ledger rules: service value comes from work entries; cash/online totals include recovery payments on the dates they were received; expenses are grouped by category.
@@ -26,7 +26,7 @@ Make the home screen useful for daily work and Saturday closeout, make saved cus
 - The Customers page has a prominent **Add customer** action, search, and customer cards.
 - Selecting a card opens a detail page with the saved name and number, visit/bill history, total service value, payments received, and open balance.
 - Each saved work entry on the customer detail page can prepare its bill SMS using the existing Messages composer.
-- Work captures an optional saved customer ID and a name snapshot. Old name-only entries stay unlinked; do not guess profile matches by name.
+- Work captures a saved customer ID and a name snapshot. Matching is local and immediate; exact name-and-phone matches point to the existing profile, while the same name with another phone number requires an explicit separate-profile save. Old name-only entries stay unlinked until the owner selects a profile.
 - Customer SMS contains the visit date, selected services, total, paid-to-date (cash, online, and recoveries), and remaining due. The user reviews and sends it.
 
 ## Reminder reliability
@@ -49,4 +49,4 @@ Expo SDK 58 documents daily, weekly, and date triggers as supported on Android. 
 
 ## User choice
 
-The user selected profile-first customer management: add the customer before searching/selecting them for a billable work entry.
+The user selected profile-first customer management: create or select a saved customer before saving new work. The user later clarified that the work form should capture both name and phone, check for a saved name immediately, and recommend matching profiles to prevent accidental duplicates.

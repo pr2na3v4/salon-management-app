@@ -29,7 +29,7 @@ A service with some amount unpaid appears in **Balances**. Open the relevant wor
 
 ## Customers and bills
 
-Add a customer in **More → Customers** before recording a billable visit. Search the saved list when adding work and select the matching profile to use its saved phone number for a bill SMS. Open a customer card to see visit and bill history, amounts paid, and the current outstanding balance. Each bill can open a prepared message in the phone’s Messages app; review it and tap Send yourself. Older name-only visits stay unlinked until you choose a profile when editing.
+Add a customer in **More → Customers** or enter the customer’s name and phone number directly in the **Add work** form. The form checks saved profiles as you type and shows matching names with their phone numbers; select the right profile to reuse it. If the name is new, save the customer from the form before saving the work. If the same name exists with a different number, compare the suggestions and explicitly save a separate profile only when it is a different person. Leave both customer fields blank to record an unnamed walk-in visit. Open a customer card to see visit and bill history, amounts paid, and the current outstanding balance. Each bill can open a prepared message in the phone’s Messages app; review it and tap Send yourself. Older name-only visits stay unlinked until you choose a profile when editing.
 
 ## Reports
 

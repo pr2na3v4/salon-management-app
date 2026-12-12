@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, EmptyState, FormSheet, Heading, Notice, Page, SearchField, TextField } from '@/components/ui';
 import type { Customer } from '@/domain/models';
+import { findCustomerSuggestions, isSameCustomer, normalizeCustomerName } from '@/domain/customers';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, spacing } from '@/theme';
 
@@ -21,6 +22,12 @@ export default function CustomersScreen() {
     return data.customers.filter((customer) => !search || `${customer.name} ${customer.phoneNumber}`.toLocaleLowerCase().includes(search))
       .sort((left, right) => left.name.localeCompare(right.name));
   }, [data.customers, query]);
+  const suggestedCustomers = useMemo(() => findCustomerSuggestions(data.customers.filter((customer) => customer.id !== editing?.id), name), [data.customers, editing?.id, name]);
+  const sameNameCustomers = useMemo(() => {
+    const normalizedName = normalizeCustomerName(name);
+    return normalizedName ? data.customers.filter((customer) => customer.id !== editing?.id && normalizeCustomerName(customer.name) === normalizedName) : [];
+  }, [data.customers, editing?.id, name]);
+  const exactCustomer = suggestedCustomers.find((customer) => isSameCustomer(name, phoneNumber, customer));
 
   function openForm(customer?: Customer) {
     setEditing(customer ?? null);
@@ -62,8 +69,12 @@ export default function CustomersScreen() {
       <TextField label="Customer name" value={name} onChangeText={setName} placeholder="Full name" />
       <TextField label="Phone number" value={phoneNumber} onChangeText={setPhoneNumber} placeholder="+91 98765 43210" keyboardType="phone-pad" />
       <Text style={styles.muted}>Use 7–15 digits. A leading + and spaces are allowed.</Text>
+      {suggestedCustomers.map((customer) => <Pressable key={customer.id} style={styles.suggestion} accessibilityRole="button" onPress={() => { setVisible(false); router.push({ pathname: '/customer/[id]', params: { id: customer.id } }); }}>
+        <Text style={styles.customerName}>{customer.name}</Text><Text style={styles.phone}>{customer.phoneNumber}</Text><Text style={styles.detailHint}>View saved customer</Text>
+      </Pressable>)}
+      {sameNameCustomers.length ? <Notice tone={exactCustomer ? 'sage' : 'warning'}>{exactCustomer ? 'This customer is already saved with the same phone number. Open the saved profile above instead.' : 'A customer with this name is already saved. Check the phone number before saving a separate profile.'}</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
-      <Button title={busy ? 'Saving…' : editing ? 'Save changes' : 'Save customer'} onPress={() => void save()} disabled={busy} />
+      <Button title={busy ? 'Saving…' : editing ? 'Save changes' : sameNameCustomers.length ? 'Save separate profile' : 'Save customer'} onPress={() => void save()} disabled={busy || !!exactCustomer || !!storageError} />
     </FormSheet>
   </Page>;
 }
@@ -74,5 +85,6 @@ const styles = StyleSheet.create({
   customerName: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   phone: { color: colors.accentDark, fontSize: 14, fontWeight: '600' },
   detailHint: { color: colors.muted, fontSize: 12 },
+  suggestion: { gap: spacing.xs, backgroundColor: colors.accentSoft, borderRadius: 12, padding: spacing.md },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 });

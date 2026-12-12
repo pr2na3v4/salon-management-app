@@ -3,7 +3,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, SearchField, TextField } from '@/components/ui';
 import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
-import type { WorkEntry, WorkServiceSnapshot } from '@/domain/models';
+import type { Customer, WorkEntry, WorkServiceSnapshot } from '@/domain/models';
+import { findCustomerSuggestions, isSameCustomer, normalizeCustomerName } from '@/domain/customers';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
@@ -13,7 +14,7 @@ import { colors, radius, spacing } from '@/theme';
 type DateView = 'day' | 'all';
 
 export default function WorkScreen() {
-  const { data, isReady, storageError, saveWorkEntry, deleteWorkEntry } = useSalon();
+  const { data, isReady, storageError, saveCustomer, saveWorkEntry, deleteWorkEntry } = useSalon();
   const router = useRouter();
   const [date, setDate] = useState(localDateString());
   const [dateView, setDateView] = useState<DateView>('day');
@@ -23,22 +24,26 @@ export default function WorkScreen() {
   const [formDate, setFormDate] = useState(date);
   const [time, setTime] = useState(localTimeString());
   const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [customerId, setCustomerId] = useState('');
-  const [customerSearch, setCustomerSearch] = useState('');
+  const [savingCustomer, setSavingCustomer] = useState(false);
   const [stylistName, setStylistName] = useState('');
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [servicePrices, setServicePrices] = useState<Record<string, number>>({});
   const [cash, setCash] = useState('');
   const [online, setOnline] = useState('');
   const [error, setError] = useState('');
+  const [customerError, setCustomerError] = useState('');
   const [sendingSmsId, setSendingSmsId] = useState('');
   const serviceOptions = data.services.filter((item) => item.active || (editing?.serviceItems ?? []).some((selected) => selected.serviceId === item.id));
   const totalAmount = selectedServiceIds.reduce((sum, id) => sum + (servicePrices[id] ?? 0), 0);
   const selectedCustomer = data.customers.find((item) => item.id === customerId);
-  const matchingCustomers = useMemo(() => {
-    const query = customerSearch.trim().toLocaleLowerCase();
-    return data.customers.filter((item) => !query || `${item.name} ${item.phoneNumber}`.toLocaleLowerCase().includes(query)).slice(0, 5);
-  }, [data.customers, customerSearch]);
+  const matchingCustomers = useMemo(() => findCustomerSuggestions(data.customers, customerName), [data.customers, customerName]);
+  const sameNameCustomers = useMemo(() => {
+    const normalizedName = normalizeCustomerName(customerName);
+    return normalizedName ? data.customers.filter((item) => normalizeCustomerName(item.name) === normalizedName) : [];
+  }, [data.customers, customerName]);
+  const exactCustomer = matchingCustomers.find((item) => isSameCustomer(customerName, customerPhone, item));
   const entries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return data.workEntries
@@ -57,7 +62,9 @@ export default function WorkScreen() {
     setTime(formatTime12Hour(entry?.time ?? localTimeString()));
     setCustomerName(entry?.customerName ?? '');
     setCustomerId(entry?.customerId ?? '');
-    setCustomerSearch('');
+    setCustomerPhone(data.customers.find((item) => item.id === entry?.customerId)?.phoneNumber ?? '');
+    setSavingCustomer(false);
+    setCustomerError('');
     setStylistName(entry?.stylistName ?? '');
     setSelectedServiceIds(items.map((item) => item.serviceId));
     setServicePrices(Object.fromEntries(items.map((item) => [item.serviceId, item.amount])));
@@ -79,9 +86,31 @@ export default function WorkScreen() {
     setSelectedServiceIds((previous) => [...previous, id]);
   }
 
+  function selectCustomer(customer: Customer) {
+    setCustomerId(customer.id);
+    setCustomerName(customer.name);
+    setCustomerPhone(customer.phoneNumber);
+    setCustomerError('');
+  }
+
+  async function addCustomerToList() {
+    setSavingCustomer(true);
+    setCustomerError('');
+    try {
+      const customer = await saveCustomer({ name: customerName, phoneNumber: customerPhone });
+      selectCustomer(customer);
+    } catch (caught) {
+      setCustomerError(caught instanceof Error ? caught.message : 'Customer could not be saved.');
+    } finally {
+      setSavingCustomer(false);
+    }
+  }
+
   async function save() {
     try {
       if (!selectedServiceIds.length) throw new Error('Choose at least one service.');
+      if (!selectedCustomer && !editing && (customerName.trim() || customerPhone.trim())) throw new Error('Save this customer with a name and phone number before saving the work.');
+      if (!selectedCustomer && editing?.customerId) throw new Error('Choose a saved customer profile before saving this work.');
       const normalizedTime = parseTime12Hour(time);
       if (!normalizedTime) throw new Error('Enter the time like 9:30 AM or 2:15 PM.');
       const serviceItems: WorkServiceSnapshot[] = selectedServiceIds.map((id) => {
@@ -153,18 +182,23 @@ export default function WorkScreen() {
       <TextField label="Date (YYYY-MM-DD)" value={formDate} onChangeText={setFormDate} placeholder="2026-12-06" />
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Time (12-hour)" value={time} onChangeText={setTime} placeholder="9:30 AM" /></View><View style={{ flex: 1 }}><TextField label="Stylist (optional)" value={stylistName} onChangeText={setStylistName} placeholder="Name" /></View></View>
       <Card style={styles.customerPicker}>
-        <Text style={styles.customerPickerTitle}>Saved customer (optional)</Text>
+        <Text style={styles.customerPickerTitle}>Customer (optional)</Text>
         {selectedCustomer ? <View style={styles.selectedCustomer}>
           <View style={{ flex: 1, gap: 3 }}><Text style={styles.customerMatchName}>{selectedCustomer.name}</Text><Text style={styles.formHint}>{selectedCustomer.phoneNumber}</Text></View>
-          <Button title="Clear" variant="quiet" compact onPress={() => setCustomerId('')} />
+          <Button title="Change" variant="quiet" compact onPress={() => { setCustomerId(''); setCustomerName(''); setCustomerPhone(''); }} />
         </View> : <>
-          <SearchField value={customerSearch} onChangeText={setCustomerSearch} placeholder="Search saved customers" />
-          {matchingCustomers.map((customer) => <Pressable key={customer.id} style={styles.customerMatch} accessibilityRole="button" onPress={() => { setCustomerId(customer.id); setCustomerName(customer.name); setCustomerSearch(''); }}>
+          <Text style={styles.formHint}>Enter a name and phone to save a customer profile, or select a saved suggestion. Leave both blank for an unnamed walk-in visit.</Text>
+          <TextField label="Customer name" value={customerName} onChangeText={(value) => { setCustomerName(value); setCustomerId(''); setCustomerError(''); }} placeholder="Full name" />
+          <TextField label="Phone number" value={customerPhone} onChangeText={(value) => { setCustomerPhone(value); setCustomerId(''); setCustomerError(''); }} placeholder="+91 98765 43210" keyboardType="phone-pad" />
+          {matchingCustomers.map((customer) => <Pressable key={customer.id} style={styles.customerMatch} accessibilityRole="button" onPress={() => selectCustomer(customer)}>
             <Text style={styles.customerMatchName}>{customer.name}</Text><Text style={styles.formHint}>{customer.phoneNumber}</Text>
           </Pressable>)}
-          {!matchingCustomers.length ? <Text style={styles.formHint}>{data.customers.length ? 'No matching customer. Try another search.' : 'No customer profiles saved yet.'}</Text> : null}
+          {customerName.trim() && matchingCustomers.length === 0 ? <Text style={styles.formHint}>No saved customer matches this name yet. Enter the phone number, then save a new customer profile.</Text> : null}
+          {sameNameCustomers.length > 0 ? <Text style={styles.formHint}>A customer with this name is already saved. Check the phone number and choose the matching profile, or save a separate person with a different number.</Text> : null}
+          {exactCustomer ? <Notice tone="sage">This name and phone already match a saved customer. Select the suggestion above instead of adding a duplicate.</Notice> : null}
+          <Button title={savingCustomer ? 'Saving customer…' : sameNameCustomers.length ? 'Save as another customer with this name' : 'Save customer and select'} onPress={() => void addCustomerToList()} disabled={savingCustomer || !customerName.trim() || !customerPhone.trim() || !!exactCustomer || !!storageError} />
+          {customerError ? <Notice>{customerError}</Notice> : null}
           <Button title="Manage customers" variant="secondary" onPress={() => router.push('/customers')} />
-          <TextField label="Customer name for this visit (optional)" value={customerName} onChangeText={setCustomerName} placeholder="Name only; not saved to the customer list" />
         </>}
       </Card>
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Cash received (₹)" value={cash} onChangeText={setCash} keyboardType="decimal-pad" placeholder="0" /></View><View style={{ flex: 1 }}><TextField label="Online received (₹)" value={online} onChangeText={setOnline} keyboardType="decimal-pad" placeholder="0" /></View></View>
