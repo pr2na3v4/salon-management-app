@@ -32,7 +32,7 @@ export default function CustomerDetailScreen() {
 
   if (!customer) return <Page>
     <Heading title="Customer not found" subtitle="This customer may have been removed from the restored backup." />
-    <Button title="Back to customers" variant="secondary" onPress={() => router.replace('/(tabs)/customers')} />
+    <Button title="Back to customers" variant="secondary" onPress={() => router.replace('/customers')} />
   </Page>;
 
   return <Page>
@@ -67,7 +67,7 @@ export default function CustomerDetailScreen() {
         </View>
       </Card>;
     })}
-    <Button title="Back to customers" variant="quiet" onPress={() => router.replace('/(tabs)/customers')} />
+    <Button title="Back to customers" variant="quiet" onPress={() => router.replace('/customers')} />
   </Page>;
 }
 

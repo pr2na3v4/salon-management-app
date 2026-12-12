@@ -51,6 +51,7 @@ export default function CustomersScreen() {
   }
 
   return <Page>
+    <Button title="Back" variant="quiet" onPress={() => router.back()} />
     <Heading title="Customers" subtitle="Save each customer once and select them for future visits and bills." />
     {storageError ? <Notice>{storageError} Restore a backup before editing customers.</Notice> : null}
     <Button title="Add customer" onPress={() => openForm()} disabled={!!storageError} />

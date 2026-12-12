@@ -198,7 +198,7 @@ export default function WorkScreen() {
           {exactCustomer ? <Notice tone="sage">This name and phone already match a saved customer. Select the suggestion above instead of adding a duplicate.</Notice> : null}
           <Button title={savingCustomer ? 'Saving customer…' : sameNameCustomers.length ? 'Save as another customer with this name' : 'Save customer and select'} onPress={() => void addCustomerToList()} disabled={savingCustomer || !customerName.trim() || !customerPhone.trim() || !!exactCustomer || !!storageError} />
           {customerError ? <Notice>{customerError}</Notice> : null}
-          <Button title="Manage customers" variant="secondary" onPress={() => { setVisible(false); router.push('/(tabs)/customers'); }} />
+          <Button title="Manage customers" variant="secondary" onPress={() => { setVisible(false); router.push('/customers'); }} />
         </>}
       </Card>
       <View style={styles.twoFields}><View style={{ flex: 1 }}><TextField label="Cash received (₹)" value={cash} onChangeText={setCash} keyboardType="decimal-pad" placeholder="0" /></View><View style={{ flex: 1 }}><TextField label="Online received (₹)" value={online} onChangeText={setOnline} keyboardType="decimal-pad" placeholder="0" /></View></View>

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { colors, radius, spacing } from '@/theme';
 
 const items = [
-  { title: 'Customers', hint: 'Save customer names and phone numbers', href: '/(tabs)/customers' as const },
+  { title: 'Customers', hint: 'Save customer names and phone numbers', href: '/customers' as const },
   { title: 'Services & prices', hint: 'Keep your service list up to date', href: '/services' as const },
   { title: 'Reports', hint: 'Review a day or date range', href: '/reports' as const },
   { title: 'Backup & settings', hint: 'Export or restore your salon data', href: '/settings' as const },
