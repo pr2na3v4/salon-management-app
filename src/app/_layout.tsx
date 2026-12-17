@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SalonProvider, useSalon } from '@/state/SalonProvider';
 import { colors } from '@/theme';
 import { refreshSalonReminders } from '@/services/notifications';
+import { AppUpdatePrompt } from '@/components/AppUpdatePrompt';
 
 function NotificationNavigation() {
   const router = useRouter();
@@ -83,6 +84,7 @@ export default function RootLayout() {
   return (
     <SalonProvider>
       <NotificationNavigation />
+      <AppUpdatePrompt />
       <SystemNavigationBarAutoHide />
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>

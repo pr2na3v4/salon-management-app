@@ -14,10 +14,11 @@ on:
       - package-lock.json
       - src/**
       - assets/**
+      - scripts/**
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -86,3 +87,25 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare direct APK release
+        if: github.ref == 'refs/heads/version-3.0'
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk release/salon-cashflow.apk
+          node scripts/create-update-manifest.mjs release/salon-cashflow.apk release/update.json
+
+      - name: Publish or refresh version 3 APK release
+        if: github.ref == 'refs/heads/version-3.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: version-3.0-latest
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/salon-cashflow.apk release/update.json --clobber
+          else
+            gh release create "$RELEASE_TAG" release/salon-cashflow.apk release/update.json \
+              --title "Salon Cashflow V3 latest" \
+              --notes "Installable Android APK for the version-3.0 branch. The app checks this release for updates." \
+              --target "$GITHUB_SHA"
+          fi
