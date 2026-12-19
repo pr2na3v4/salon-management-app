@@ -54,6 +54,21 @@ export function TextField({ label, value, onChangeText, placeholder, keyboardTyp
   </View>;
 }
 
+export function PhoneNumberField({ label, value, onChangeText }: { label: string; value: string; onChangeText: (value: string) => void }) {
+  const digits = value.replace(/\D/g, '');
+  const localNumber = digits.startsWith('91') && digits.length > 10 ? digits.slice(2) : digits;
+  return <View style={styles.fieldWrap}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={styles.phoneInputRow}>
+      <View style={styles.countryCode}><Text style={styles.countryCodeText}>+91</Text></View>
+      <TextInput value={localNumber} onChangeText={(next) => onChangeText(next ? `+91${next.replace(/\D/g, '').slice(0, 10)}` : '')}
+        placeholder="98765 43210" placeholderTextColor={colors.muted} keyboardType="phone-pad" maxLength={10}
+        style={styles.phoneInput} autoCapitalize="none" />
+    </View>
+    <Text style={styles.phoneHint}>India +91 is added automatically.</Text>
+  </View>;
+}
+
 export function SearchField({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
   return <View style={styles.searchField}>
     <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.searchIcon}>⌕</Text>
@@ -146,6 +161,11 @@ const styles = StyleSheet.create({
   fieldWrap: { gap: spacing.xs },
   fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   input: { minHeight: 50, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, fontSize: 15 },
+  phoneInputRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
+  countryCode: { minHeight: 50, justifyContent: 'center', paddingHorizontal: spacing.md, backgroundColor: colors.accentSoft, borderRightWidth: 1, borderRightColor: colors.border },
+  countryCodeText: { color: colors.accentDark, fontSize: 15, fontWeight: '700' },
+  phoneInput: { flex: 1, minHeight: 50, color: colors.ink, paddingHorizontal: spacing.md, fontSize: 15 },
+  phoneHint: { color: colors.muted, fontSize: 12 },
   searchField: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
   searchIcon: { color: colors.accent, fontSize: 23, lineHeight: 26 }, searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: spacing.sm },
   clearSearch: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },

@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, SearchField, TextField } from '@/components/ui';
+import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, MultiChoiceChips, Notice, Page, PhoneNumberField, SearchField, TextField } from '@/components/ui';
 import { formatINR, localDateString, localTimeString, shiftDate, displayDate, formatTime12Hour, parseTime12Hour } from '@/domain/format';
 import type { Customer, WorkEntry, WorkServiceSnapshot } from '@/domain/models';
 import { findCustomerSuggestions, isSameCustomer, normalizeCustomerName } from '@/domain/customers';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
-import { openBillSmsComposer } from '@/services/billingSms';
+import { buildBillMessage, sendBillSms } from '@/services/billingSms';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -140,14 +140,17 @@ export default function WorkScreen() {
       Alert.alert('Customer phone number needed', 'Link this work entry to a saved customer before creating a bill message.');
       return;
     }
-    setSendingSmsId(entry.id);
-    try {
-      await openBillSmsComposer(entry, customer, data.recoveries);
-    } catch (caught) {
-      Alert.alert('Could not open text message', caught instanceof Error ? caught.message : 'Try again.');
-    } finally {
-      setSendingSmsId('');
-    }
+    const message = buildBillMessage(entry, customer, data.recoveries);
+    Alert.alert('Send bill SMS?', `To ${customer.phoneNumber}\n\n${message}\n\nThis uses your phone plan and may incur carrier charges.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send SMS', onPress: () => {
+        setSendingSmsId(entry.id);
+        void sendBillSms(entry, customer, data.recoveries)
+          .then(() => Alert.alert('SMS requested', 'The bill was handed to your phone’s SMS service. Delivery depends on your carrier and network.'))
+          .catch((caught) => Alert.alert('Could not send SMS', caught instanceof Error ? caught.message : 'Try again.'))
+          .finally(() => setSendingSmsId(''));
+      } },
+    ]);
   }
 
   return <Page>
@@ -173,7 +176,7 @@ export default function WorkScreen() {
         <View style={styles.entryTop}><View style={{ flex: 1, gap: 4 }}><Text style={styles.serviceName}>{entry.serviceNameSnapshot}</Text><Text style={styles.muted}>{dateView === 'all' ? `${displayDate(entry.date)} · ` : ''}{formatTime12Hour(entry.time)}{entry.customerName ? ` · ${entry.customerName}` : ' · Customer not named'}</Text></View><Text style={styles.amount}>{formatINR(entry.totalAmount)}</Text></View>
         {entry.stylistName ? <Text style={styles.stylist}>Stylist · {entry.stylistName}</Text> : null}
         <View style={styles.badges}><Badge tone="sage">Cash {formatINR(entry.cashReceived)}</Badge><Badge tone="sage">Online {formatINR(entry.onlineReceived)}</Badge>{due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}</View>
-        <View style={styles.entryActions}>{entry.customerId ? <Button title={sendingSmsId === entry.id ? 'Opening…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} /> : null}<Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
+        <View style={styles.entryActions}>{entry.customerId ? <Button title={sendingSmsId === entry.id ? 'Sending…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} /> : null}<Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
       </Card>;
     })}
     <FormSheet visible={visible} title={editing ? 'Edit work' : 'New work entry'} onClose={() => setVisible(false)}>
@@ -189,7 +192,7 @@ export default function WorkScreen() {
         </View> : <>
           <Text style={styles.formHint}>Enter a name and phone to save a customer profile, or select a saved suggestion. Leave both blank for an unnamed walk-in visit.</Text>
           <TextField label="Customer name" value={customerName} onChangeText={(value) => { setCustomerName(value); setCustomerId(''); setCustomerError(''); }} placeholder="Full name" />
-          <TextField label="Phone number" value={customerPhone} onChangeText={(value) => { setCustomerPhone(value); setCustomerId(''); setCustomerError(''); }} placeholder="+91 98765 43210" keyboardType="phone-pad" />
+          <PhoneNumberField label="Phone number" value={customerPhone} onChangeText={(value) => { setCustomerPhone(value); setCustomerId(''); setCustomerError(''); }} />
           {matchingCustomers.map((customer) => <Pressable key={customer.id} style={styles.customerMatch} accessibilityRole="button" onPress={() => selectCustomer(customer)}>
             <Text style={styles.customerMatchName}>{customer.name}</Text><Text style={styles.formHint}>{customer.phoneNumber}</Text>
           </Pressable>)}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, EmptyState, FormSheet, Heading, Notice, Page, SearchField, TextField } from '@/components/ui';
+import { Button, Card, EmptyState, FormSheet, Heading, Notice, Page, PhoneNumberField, SearchField, TextField } from '@/components/ui';
 import type { Customer } from '@/domain/models';
 import { findCustomerSuggestions, isSameCustomer, normalizeCustomerName } from '@/domain/customers';
 import { useSalon } from '@/state/SalonProvider';
@@ -68,8 +68,8 @@ export default function CustomersScreen() {
     </Card>)}
     <FormSheet visible={visible} title={editing ? 'Edit customer' : 'Add customer'} onClose={() => setVisible(false)}>
       <TextField label="Customer name" value={name} onChangeText={setName} placeholder="Full name" />
-      <TextField label="Phone number" value={phoneNumber} onChangeText={setPhoneNumber} placeholder="+91 98765 43210" keyboardType="phone-pad" />
-      <Text style={styles.muted}>Use 7–15 digits. A leading + and spaces are allowed.</Text>
+      <PhoneNumberField label="Phone number" value={phoneNumber} onChangeText={setPhoneNumber} />
+      <Text style={styles.muted}>Enter the 10-digit Indian mobile number.</Text>
       {suggestedCustomers.map((customer) => <Pressable key={customer.id} style={styles.suggestion} accessibilityRole="button" onPress={() => { setVisible(false); router.push({ pathname: '/customer/[id]', params: { id: customer.id } }); }}>
         <Text style={styles.customerName}>{customer.name}</Text><Text style={styles.phone}>{customer.phoneNumber}</Text><Text style={styles.detailHint}>View saved customer</Text>
       </Pressable>)}

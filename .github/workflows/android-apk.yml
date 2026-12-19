@@ -12,6 +12,7 @@ on:
       - app.json
       - package.json
       - package-lock.json
+      - modules/**
       - src/**
       - assets/**
       - scripts/**

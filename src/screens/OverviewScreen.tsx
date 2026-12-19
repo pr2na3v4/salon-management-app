@@ -6,6 +6,7 @@ import { getDailySummary, getPaymentCountsInRange, getRangeSummary } from '@/dom
 import { displayDate, formatINR, localDateString, shiftDate } from '@/domain/format';
 import { EXPENSE_CATEGORIES } from '@/domain/models';
 import { FinanceChart, type FinanceChartPoint, type FinanceChartSeries } from '@/components/FinanceChart';
+import { DailyPieChart } from '@/components/DailyPieChart';
 import { useSalon } from '@/state/SalonProvider';
 import { colors, radius, spacing } from '@/theme';
 
@@ -42,10 +43,6 @@ export default function OverviewScreen() {
   const summary = useMemo(() => getDailySummary(data, selectedDate), [data, selectedDate]);
   const weeklySummary = useMemo(() => getRangeSummary(data, weekStart, weekEnd), [data, weekStart, weekEnd]);
   const weeklyCounts = useMemo(() => getPaymentCountsInRange(data, weekStart, weekEnd), [data, weekStart, weekEnd]);
-  const dailyChart: FinanceChartPoint[] = [{
-    label: displayDate(selectedDate),
-    values: { service: summary.serviceValue, cash: summary.cashReceived, online: summary.onlineReceived, expenses: summary.expenses },
-  }];
   const weeklyChart: FinanceChartPoint[] = useMemo(() => Array.from({ length: 7 }, (_, index) => {
     const date = shiftDate(weekStart, index);
     const day = getDailySummary(data, date);
@@ -123,7 +120,11 @@ export default function OverviewScreen() {
       <View style={styles.row}><Text style={styles.smallTitle}>Unpaid work</Text><Text style={styles.count}>{openEntries}</Text></View>
       <Text style={styles.muted}>Open customer balances are kept separate from cash received.</Text>
     </Card>
-    <FinanceChart title="Daily financial graph" series={chartSeries} points={dailyChart} />
+    <DailyPieChart title="Daily financial pie chart" slices={[
+      { key: 'cash', label: 'Cash received', value: summary.cashReceived, color: colors.sage },
+      { key: 'online', label: 'Online received', value: summary.onlineReceived, color: '#4C8AA6' },
+      { key: 'expenses', label: 'Expenses', value: summary.expenses, color: colors.warning },
+    ]} />
     <Text style={styles.footnote}>Your records stay on this phone. Export a backup in More → Backup & settings.</Text>
   </Page>;
 }

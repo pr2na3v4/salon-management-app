@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge, Button, Card, ChoiceChips, EmptyState, FormSheet, Heading, Notice, Page, SearchField, TextField } from '@/components/ui';
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from '@/domain/models';
-import { displayDate, formatINR, localDateString, shiftDate } from '@/domain/format';
+import { displayDate, formatINR, formatTime12Hour, localDateString, localTimeString, shiftDate } from '@/domain/format';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
 import { colors, radius, spacing } from '@/theme';
@@ -55,7 +55,7 @@ export default function ExpensesScreen() {
     {dateView === 'day' && !expenses.length && otherDayCount > 0 ? <Notice tone="sage">Your earlier expenses are still saved. Choose “All dates” above to see {otherDayCount} expenses from other days.</Notice> : null}
     {!expenses.length ? <EmptyState title={search.trim() ? 'No matching expenses' : dateView === 'all' ? 'No expenses recorded yet' : 'No expenses for this day'} message={search.trim() ? 'Try a different note, category, amount, or date.' : 'Record salon costs, household spending, groceries, medicines, or another expense.'} /> : null}
     {expenses.map((expense) => <Card key={expense.id} style={styles.expenseCard}>
-      <View style={styles.expenseTop}><View style={{ flex: 1, gap: spacing.xs }}><Badge tone={expense.category === 'salon' ? 'sage' : 'neutral'}>{EXPENSE_CATEGORIES.find((item) => item.value === expense.category)?.label ?? 'Other'}</Badge>{expense.note ? <Text style={styles.note}>{expense.note}</Text> : <Text style={styles.muted}>{displayDate(expense.date)}</Text>}{dateView === 'all' && expense.note ? <Text style={styles.muted}>{displayDate(expense.date)}</Text> : null}</View><Text style={styles.total}>{formatINR(expense.amount)}</Text></View>
+      <View style={styles.expenseTop}><View style={{ flex: 1, gap: spacing.xs }}><Badge tone={expense.category === 'salon' ? 'sage' : 'neutral'}>{EXPENSE_CATEGORIES.find((item) => item.value === expense.category)?.label ?? 'Other'}</Badge>{expense.note ? <Text style={styles.note}>{expense.note}</Text> : null}<Text style={styles.muted}>{displayDate(expense.date)} · {formatTime12Hour(localTimeString(new Date(expense.createdAt)))}</Text></View><Text style={styles.total}>{formatINR(expense.amount)}</Text></View>
       <View style={styles.actions}><Button title="Edit" compact variant="secondary" onPress={() => openForm(expense)} /><Button title="Delete" compact variant="quiet" onPress={() => askDelete(expense)} /></View>
     </Card>)}
     <FormSheet visible={visible} title={editing ? 'Edit expense' : 'New expense'} onClose={() => setVisible(false)}>

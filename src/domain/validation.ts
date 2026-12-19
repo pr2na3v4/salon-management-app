@@ -5,7 +5,8 @@ const okay: ValidationResult = { valid: true };
 const fail = (message: string): ValidationResult => ({ valid: false, message });
 export function normalizePhoneNumber(value: string): string | null {
   const normalized = value.trim().replace(/[\s().-]/g, '');
-  return /^\+?\d{7,15}$/.test(normalized) ? normalized : null;
+  const withIndiaCode = /^\d{10}$/.test(normalized) ? `+91${normalized}` : normalized;
+  return /^\+?\d{7,15}$/.test(withIndiaCode) ? withIndiaCode : null;
 }
 
 export const isValidCalendarDate = (value: string) => {

@@ -13,13 +13,13 @@ Use the date arrows in Work to review another day, or choose **All dates** to vi
 
 ## Expenses
 
-Select a date and add an amount. Choose **All dates** to review earlier expenses. Search visible expenses by note, category, date, or amount. Choose Salon for business costs, or Household, Groceries, Medicines, or Other for the other spending tracked by the workbook. Add a note if you want to explain the expense.
+Select a date and add an amount. Choose **All dates** to review earlier expenses. Each expense shows its recorded date and local time. Search visible expenses by note, category, date, or amount. Choose Salon for business costs, or Household, Groceries, Medicines, or Other for the other spending tracked by the workbook. Add a note if you want to explain the expense.
 
 ## Home and navigation
 
 Use the left and right arrows on **Daily cashflow** to choose the date to review. The home totals update to show that day’s service value, cash, online receipts, expenses, and net cashflow. Tap **Today** to return to the current date. Open balances remain a whole-ledger total.
 
-On Saturdays, Home switches to the current Sunday-through-Saturday closeout report. It shows service value, cash and online totals with payment counts, expenses by category, and a seven-day chart. On other days, a daily financial graph appears at the bottom of the selected-day dashboard.
+On Saturdays, Home switches to the current Sunday-through-Saturday closeout report. It shows service value, cash and online totals with payment counts, expenses by category, and a seven-day chart. On other days, a daily pie chart shows cash received, online received, and expenses. Net cashflow and open balances are displayed separately above it.
 
 The redesigned bottom tabs open Today, Work, Expenses, Balances, and More. On Android, the phone’s system navigation bar hides 1.5 seconds after opening the app, changing screens, or closing the keyboard; it can be revealed again with the phone’s usual swipe gesture.
 
@@ -29,7 +29,7 @@ A service with some amount unpaid appears in **Balances**. Open the relevant wor
 
 ## Customers and bills
 
-Add a customer in **More → Customers** or enter the customer’s name and phone number directly in the **Add work** form. The form checks saved profiles as you type and shows matching names with their phone numbers; select the right profile to reuse it. If the name is new, save the customer from the form before saving the work. If the same name exists with a different number, compare the suggestions and explicitly save a separate profile only when it is a different person. Leave both customer fields blank to record an unnamed walk-in visit. Open a customer card to see visit and bill history, amounts paid, and the current outstanding balance. Each bill can open a prepared message in the phone’s Messages app; review it and tap Send yourself. Older name-only visits stay unlinked until you choose a profile when editing.
+Add a customer in **More → Customers** or enter the customer’s name and phone number directly in the **Add work** form. Phone fields show India’s `+91` country code automatically. The form checks saved profiles as you type and shows matching names with their phone numbers; select the right profile to reuse it. If the name is new, save the customer from the form before saving the work. If the same name exists with a different number, compare the suggestions and explicitly save a separate profile only when it is a different person. Leave both customer fields blank to record an unnamed walk-in visit. Open a customer card to see visit and bill history, amounts paid, and the current outstanding balance. **Bill SMS** shows an in-app preview and asks for confirmation, then sends through the phone’s SMS plan after you grant SMS permission. Carrier charges may apply. Older name-only visits stay unlinked until you choose a profile when editing.
 
 ## Reports
 

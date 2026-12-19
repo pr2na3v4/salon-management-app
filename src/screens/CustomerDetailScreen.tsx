@@ -5,7 +5,7 @@ import { Badge, Button, Card, EmptyState, Heading, Notice, Page } from '@/compon
 import { displayDate, formatINR, formatTime12Hour } from '@/domain/format';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
-import { openBillSmsComposer } from '@/services/billingSms';
+import { buildBillMessage, sendBillSms } from '@/services/billingSms';
 import { colors, spacing } from '@/theme';
 
 export default function CustomerDetailScreen() {
@@ -24,10 +24,17 @@ export default function CustomerDetailScreen() {
 
   async function messageBill(entry: typeof data.workEntries[number]) {
     if (!customer) return;
-    setSendingSmsId(entry.id);
-    try { await openBillSmsComposer(entry, customer, data.recoveries); }
-    catch (caught) { Alert.alert('Could not open bill SMS', caught instanceof Error ? caught.message : 'Try again.'); }
-    finally { setSendingSmsId(''); }
+    const message = buildBillMessage(entry, customer, data.recoveries);
+    Alert.alert('Send bill SMS?', `To ${customer.phoneNumber}\n\n${message}\n\nThis uses your phone plan and may incur carrier charges.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send SMS', onPress: () => {
+        setSendingSmsId(entry.id);
+        void sendBillSms(entry, customer, data.recoveries)
+          .then(() => Alert.alert('SMS requested', 'The bill was handed to your phone’s SMS service. Delivery depends on your carrier and network.'))
+          .catch((caught) => Alert.alert('Could not send SMS', caught instanceof Error ? caught.message : 'Try again.'))
+          .finally(() => setSendingSmsId(''));
+      } },
+    ]);
   }
 
   if (!customer) return <Page>
@@ -63,7 +70,7 @@ export default function CustomerDetailScreen() {
         <Text style={styles.muted}>Paid so far {formatINR(paid)} · Balance due {formatINR(due)}</Text>
         <View style={styles.billFooter}>
           {due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}
-          <Button title={sendingSmsId === entry.id ? 'Opening…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} />
+          <Button title={sendingSmsId === entry.id ? 'Sending…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} />
         </View>
       </Card>;
     })}
