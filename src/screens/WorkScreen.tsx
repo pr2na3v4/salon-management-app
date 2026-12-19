@@ -8,7 +8,7 @@ import { findCustomerSuggestions, isSameCustomer, normalizeCustomerName } from '
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
 import { triggerHaptic } from '@/services/haptics';
-import { buildBillMessage, sendBillSms } from '@/services/billingSms';
+import { sendBillSms } from '@/services/billingSms';
 import { colors, radius, spacing } from '@/theme';
 
 type DateView = 'day' | 'all';
@@ -140,17 +140,17 @@ export default function WorkScreen() {
       Alert.alert('Customer phone number needed', 'Link this work entry to a saved customer before creating a bill message.');
       return;
     }
-    const message = buildBillMessage(entry, customer, data.recoveries);
-    Alert.alert('Send bill SMS?', `To ${customer.phoneNumber}\n\n${message}\n\nThis uses your phone plan and may incur carrier charges.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Send SMS', onPress: () => {
-        setSendingSmsId(entry.id);
-        void sendBillSms(entry, customer, data.recoveries)
-          .then(() => Alert.alert('SMS requested', 'The bill was handed to your phone’s SMS service. Delivery depends on your carrier and network.'))
-          .catch((caught) => Alert.alert('Could not send SMS', caught instanceof Error ? caught.message : 'Try again.'))
-          .finally(() => setSendingSmsId(''));
-      } },
-    ]);
+    setSendingSmsId(entry.id);
+    try {
+      const result = await sendBillSms(entry, customer, data.recoveries);
+      if (result === 'cancelled') Alert.alert('SMS cancelled', 'No message was sent.');
+      else if (result === 'unknown') Alert.alert('SMS status unknown', 'The message status cannot be confirmed. Check your Messages app if needed.');
+      else Alert.alert('SMS composer closed', 'The SMS app reported that the message was sent or scheduled. Delivery is not confirmed.');
+    } catch (caught) {
+      Alert.alert('Could not open SMS', caught instanceof Error ? caught.message : 'Try again.');
+    } finally {
+      setSendingSmsId('');
+    }
   }
 
   return <Page>
@@ -176,7 +176,7 @@ export default function WorkScreen() {
         <View style={styles.entryTop}><View style={{ flex: 1, gap: 4 }}><Text style={styles.serviceName}>{entry.serviceNameSnapshot}</Text><Text style={styles.muted}>{dateView === 'all' ? `${displayDate(entry.date)} · ` : ''}{formatTime12Hour(entry.time)}{entry.customerName ? ` · ${entry.customerName}` : ' · Customer not named'}</Text></View><Text style={styles.amount}>{formatINR(entry.totalAmount)}</Text></View>
         {entry.stylistName ? <Text style={styles.stylist}>Stylist · {entry.stylistName}</Text> : null}
         <View style={styles.badges}><Badge tone="sage">Cash {formatINR(entry.cashReceived)}</Badge><Badge tone="sage">Online {formatINR(entry.onlineReceived)}</Badge>{due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}</View>
-        <View style={styles.entryActions}>{entry.customerId ? <Button title={sendingSmsId === entry.id ? 'Sending…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} /> : null}<Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
+        <View style={styles.entryActions}>{entry.customerId ? <Button title={sendingSmsId === entry.id ? 'Opening SMS…' : 'Prepare bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} /> : null}<Button title="Edit" variant="secondary" compact onPress={() => openForm(entry)} /><Button title="Delete" variant="quiet" compact onPress={() => askDelete(entry)} /></View>
       </Card>;
     })}
     <FormSheet visible={visible} title={editing ? 'Edit work' : 'New work entry'} onClose={() => setVisible(false)}>

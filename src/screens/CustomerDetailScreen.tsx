@@ -5,7 +5,7 @@ import { Badge, Button, Card, EmptyState, Heading, Notice, Page } from '@/compon
 import { displayDate, formatINR, formatTime12Hour } from '@/domain/format';
 import { getOutstandingForEntry } from '@/domain/ledger';
 import { useSalon } from '@/state/SalonProvider';
-import { buildBillMessage, sendBillSms } from '@/services/billingSms';
+import { sendBillSms } from '@/services/billingSms';
 import { colors, spacing } from '@/theme';
 
 export default function CustomerDetailScreen() {
@@ -24,17 +24,17 @@ export default function CustomerDetailScreen() {
 
   async function messageBill(entry: typeof data.workEntries[number]) {
     if (!customer) return;
-    const message = buildBillMessage(entry, customer, data.recoveries);
-    Alert.alert('Send bill SMS?', `To ${customer.phoneNumber}\n\n${message}\n\nThis uses your phone plan and may incur carrier charges.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Send SMS', onPress: () => {
-        setSendingSmsId(entry.id);
-        void sendBillSms(entry, customer, data.recoveries)
-          .then(() => Alert.alert('SMS requested', 'The bill was handed to your phone’s SMS service. Delivery depends on your carrier and network.'))
-          .catch((caught) => Alert.alert('Could not send SMS', caught instanceof Error ? caught.message : 'Try again.'))
-          .finally(() => setSendingSmsId(''));
-      } },
-    ]);
+    setSendingSmsId(entry.id);
+    try {
+      const result = await sendBillSms(entry, customer, data.recoveries);
+      if (result === 'cancelled') Alert.alert('SMS cancelled', 'No message was sent.');
+      else if (result === 'unknown') Alert.alert('SMS status unknown', 'The message status cannot be confirmed. Check your Messages app if needed.');
+      else Alert.alert('SMS composer closed', 'The SMS app reported that the message was sent or scheduled. Delivery is not confirmed.');
+    } catch (caught) {
+      Alert.alert('Could not open SMS', caught instanceof Error ? caught.message : 'Try again.');
+    } finally {
+      setSendingSmsId('');
+    }
   }
 
   if (!customer) return <Page>
@@ -70,7 +70,7 @@ export default function CustomerDetailScreen() {
         <Text style={styles.muted}>Paid so far {formatINR(paid)} · Balance due {formatINR(due)}</Text>
         <View style={styles.billFooter}>
           {due > 0 ? <Badge tone="warning">Due {formatINR(due)}</Badge> : <Badge>Paid</Badge>}
-          <Button title={sendingSmsId === entry.id ? 'Sending…' : 'Bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} />
+          <Button title={sendingSmsId === entry.id ? 'Opening SMS…' : 'Prepare bill SMS'} variant="secondary" compact disabled={!!sendingSmsId} onPress={() => void messageBill(entry)} />
         </View>
       </Card>;
     })}

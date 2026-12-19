@@ -27,7 +27,7 @@ Version 1 saves records on this phone with local storage. It has no cloud databa
 - Reusable, searchable customer profiles with phone numbers, selectable from new or existing work entries.
 - Bill SMS drafts with visit date, services, total, paid-to-date, and balance; the phone’s Messages app opens for review and sending.
 - Excel backups include customer profiles and work links, and older backups without those fields remain restorable.
-- Android APK builds run when changes are pushed to `version-1`, `version-2`, or `version-3`.
+- Android APK builds run when changes are pushed to `version-1`, `version-2`, `version-3`, or `version-3.0`.
 
 Bill SMS uses the phone’s system message composer. The app prepares the recipient and bill text, but the salon must review and send it; the app does not confirm delivery.
 
@@ -50,7 +50,7 @@ The app uses the Expo SDK version listed in `package.json`. A production store b
 
 ## Download an Android APK
 
-Each code update pushed to the `version-1`, `version-2`, or `version-3` branch starts an Android APK build. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
+Each code update pushed to the `version-1`, `version-2`, `version-3`, or `version-3.0` branch starts an Android APK build. On `version-3.0`, the workflow also publishes or refreshes the installable APK release. After the [Android APK workflow](https://github.com/pr2na3v4/salon-management-app/actions/workflows/android-apk.yml) finishes successfully, open the run and download the `salon-cashflow-android-apk` artifact. Extract `app-release.apk` and open it on the Android phone. GitHub keeps the build artifact for 30 days.
 
 This APK is signed for direct installation on a phone. It is not a Google Play release build.
 
